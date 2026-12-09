@@ -10,6 +10,8 @@ struct ContentView: View {
     @AppStorage("token") private var token = ""
     /// 2 本指を何度回すごとに 1 回回転させるか（ClientSettings.rotateStepDeg）。UserDefaults に保存する
     @AppStorage("rotateStepDeg") private var rotateStepDeg: Double = 15
+    /// 2 本指でスライドした距離の何倍だけ動かすか（ClientSettings.panSpeed）
+    @AppStorage("panSpeed") private var panSpeed: Double = 1.5
     @State private var showSettings = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -44,24 +46,27 @@ struct ContentView: View {
             )
         }
         .sheet(isPresented: $showSettings) {
-            SettingsView(rotateStepDeg: $rotateStepDeg)
+            SettingsView(rotateStepDeg: $rotateStepDeg, panSpeed: $panSpeed)
         }
         .onAppear {
             let controller = Controller { line in
                 Task { @MainActor in connection.send(line) }
             }
-            controller.settings = ClientSettings(rotateStepDeg: Float(rotateStepDeg))
+            controller.settings = currentSettings
             connection.onOpen = { controller.connected() }
             self.controller = controller
             if !token.isEmpty { connection.connect(host: host, port: port, token: token) }
         }
-        .onChange(of: rotateStepDeg) { _, value in
-            controller?.settings = ClientSettings(rotateStepDeg: Float(value))
-        }
+        .onChange(of: rotateStepDeg) { _, _ in controller?.settings = currentSettings }
+        .onChange(of: panSpeed) { _, _ in controller?.settings = currentSettings }
         .onChange(of: scenePhase) { _, phase in
             // 裏に回ったら押しっぱなしのキーを全部離す
             if phase != .active { controller?.releaseAll() }
         }
+    }
+
+    private var currentSettings: ClientSettings {
+        ClientSettings(rotateStepDeg: Float(rotateStepDeg), panSpeed: Float(panSpeed))
     }
 }
 
@@ -197,22 +202,31 @@ private struct StatusBar: View {
 /// 設定画面。値は呼び出し側の @AppStorage（UserDefaults）に保存される。
 private struct SettingsView: View {
     @Binding var rotateStepDeg: Double
+    @Binding var panSpeed: Double
     @Environment(\.dismiss) private var dismiss
 
-    private let range = Double(ClientSettings.companion.MIN_ROTATE_STEP_DEG)...Double(ClientSettings.companion.MAX_ROTATE_STEP_DEG)
+    private let rotateRange = Double(ClientSettings.companion.MIN_ROTATE_STEP_DEG)...Double(ClientSettings.companion.MAX_ROTATE_STEP_DEG)
+    private let panRange = Double(ClientSettings.companion.MIN_PAN_SPEED)...Double(ClientSettings.companion.MAX_PAN_SPEED)
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     LabeledContent("回転の刻み", value: "\(Int(rotateStepDeg))°")
-                    Slider(value: $rotateStepDeg, in: range, step: 1)
+                    Slider(value: $rotateStepDeg, in: rotateRange, step: 1)
                 } footer: {
                     Text("2 本指をこの角度だけ回すごとに、キャンバスを 1 回回転させます。小さいほど少し回しただけで回ります。")
                 }
                 Section {
+                    LabeledContent("移動の速さ", value: String(format: "×%.1f", panSpeed))
+                    Slider(value: $panSpeed, in: panRange, step: 0.1)
+                } footer: {
+                    Text("2 本指でスライドした距離の何倍だけキャンバスを動かすかです。")
+                }
+                Section {
                     Button("初期値に戻す") {
                         rotateStepDeg = Double(ClientSettings.companion.DEFAULT_ROTATE_STEP_DEG)
+                        panSpeed = Double(ClientSettings.companion.DEFAULT_PAN_SPEED)
                     }
                 }
             }
