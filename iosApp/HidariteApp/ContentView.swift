@@ -12,6 +12,8 @@ struct ContentView: View {
     @AppStorage("rotateStepDeg") private var rotateStepDeg: Double = 15
     /// 2 本指でスライドした距離の何倍だけ動かすか（ClientSettings.panSpeed）
     @AppStorage("panSpeed") private var panSpeed: Double = 1.5
+    /// 2 本指の操作を疑似タッチで送るか（ClientSettings.touchGestures、実験中）
+    @AppStorage("touchGestures") private var touchGestures = false
     @State private var showSettings = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -46,7 +48,7 @@ struct ContentView: View {
             )
         }
         .sheet(isPresented: $showSettings) {
-            SettingsView(rotateStepDeg: $rotateStepDeg, panSpeed: $panSpeed)
+            SettingsView(rotateStepDeg: $rotateStepDeg, panSpeed: $panSpeed, touchGestures: $touchGestures)
         }
         .onAppear {
             let controller = Controller { line in
@@ -59,6 +61,7 @@ struct ContentView: View {
         }
         .onChange(of: rotateStepDeg) { _, _ in controller?.settings = currentSettings }
         .onChange(of: panSpeed) { _, _ in controller?.settings = currentSettings }
+        .onChange(of: touchGestures) { _, _ in controller?.settings = currentSettings }
         .onChange(of: scenePhase) { _, phase in
             // 裏に回ったら押しっぱなしのキーを全部離す
             if phase != .active { controller?.releaseAll() }
@@ -66,7 +69,7 @@ struct ContentView: View {
     }
 
     private var currentSettings: ClientSettings {
-        ClientSettings(rotateStepDeg: Float(rotateStepDeg), panSpeed: Float(panSpeed))
+        ClientSettings(rotateStepDeg: Float(rotateStepDeg), panSpeed: Float(panSpeed), touchGestures: touchGestures)
     }
 }
 
@@ -203,6 +206,7 @@ private struct StatusBar: View {
 private struct SettingsView: View {
     @Binding var rotateStepDeg: Double
     @Binding var panSpeed: Double
+    @Binding var touchGestures: Bool
     @Environment(\.dismiss) private var dismiss
 
     private let rotateRange = Double(ClientSettings.companion.MIN_ROTATE_STEP_DEG)...Double(ClientSettings.companion.MAX_ROTATE_STEP_DEG)
@@ -212,11 +216,18 @@ private struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    Toggle("2 本指の操作を疑似タッチで送る（実験）", isOn: $touchGestures)
+                } footer: {
+                    Text("オンにすると、2 本指の操作をショートカットではなく PC の画面へのタッチとして送ります。拡大縮小・回転・移動が同時に効き、回転も刻みません。クリスタでは「環境設定」→「タッチジェスチャー」で CLIP STUDIO のジェスチャーを選んでおいてください。")
+                }
+                Section {
                     LabeledContent("回転の刻み", value: "\(Int(rotateStepDeg))°")
                     Slider(value: $rotateStepDeg, in: rotateRange, step: 1)
                 } footer: {
-                    Text("2 本指をこの角度だけ回すごとに、キャンバスを 1 回回転させます。小さいほど少し回しただけで回ります。")
+                    Text("2 本指をこの角度だけ回すごとに、キャンバスを 1 回回転させます。小さいほど少し回しただけで回ります。疑似タッチのときは使いません。")
                 }
+                // 疑似タッチでは回転を刻まない
+                .disabled(touchGestures)
                 Section {
                     LabeledContent("移動の速さ", value: String(format: "×%.1f", panSpeed))
                     Slider(value: $panSpeed, in: panRange, step: 0.1)
@@ -227,6 +238,7 @@ private struct SettingsView: View {
                     Button("初期値に戻す") {
                         rotateStepDeg = Double(ClientSettings.companion.DEFAULT_ROTATE_STEP_DEG)
                         panSpeed = Double(ClientSettings.companion.DEFAULT_PAN_SPEED)
+                        touchGestures = false
                     }
                 }
             }
