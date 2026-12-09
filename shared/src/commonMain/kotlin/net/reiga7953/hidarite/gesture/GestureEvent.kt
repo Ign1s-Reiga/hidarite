@@ -41,4 +41,10 @@ data class GestureConfig(
      * false なら全部同時に流す（ibisPaint と同じ感覚）。
      */
     val lockToDominant: Boolean = false,
+    /**
+     * true にすると、2 本指の操作は「移動だけ」か「拡大縮小と回転」のどちらかになる（動き始めで決める）。
+     * 移動は手のひらツール（Space）＋ドラッグで送るので、Ctrl+ホイールの拡大縮小などと混ざらないようにする。
+     * lockToDominant が true ならそちらが優先される。
+     */
+    val panExclusive: Boolean = true,
 )

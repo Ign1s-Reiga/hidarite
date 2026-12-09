@@ -13,6 +13,10 @@ class TranslatorTest {
         override fun keyDown(vk: Int) { events += "down:%02X".format(vk) }
         override fun keyUp(vk: Int) { events += "up:%02X".format(vk) }
         override fun wheel(delta: Int, horizontal: Boolean) { events += "wheel:${if (horizontal) "h" else "v"}:$delta" }
+        var allowDrag = true
+        override fun beginDrag(): Boolean { events += "dragBegin"; return allowDrag }
+        override fun dragBy(dx: Double, dy: Double) { events += "drag:${dx.toInt()},${dy.toInt()}" }
+        override fun endDrag() { events += "dragEnd" }
     }
 
     private fun run(profile: Profile = Profile(), vararg messages: Message): List<String> {
@@ -99,5 +103,44 @@ class TranslatorTest {
         current = Profile.builtIn("ibispaint")
         translator.handle(Message.RotateStep(clockwise = true))
         assertEquals(listOf("down:DE", "up:DE", "down:10", "wheel:v:-120", "up:10"), sink.events)
+    }
+
+    @Test
+    fun panDragsWithHandToolKey() {
+        val events = run(
+            Profile(),
+            Message.Pan(10.0, 0.0),
+            Message.Pan(5.0, 5.0),
+            Message.PanEnd,
+        )
+        assertEquals(listOf("down:20", "dragBegin", "drag:10,0", "drag:5,5", "dragEnd", "up:20"), events)
+    }
+
+    @Test
+    fun panKeepsSpaceHeldByButton() {
+        // 「手のひら」ボタンで Space を押している間に 2 本指で動かしても、Space は離さない
+        val events = run(
+            Profile(),
+            Message.Key("space", KeyAction.DOWN),
+            Message.Pan(10.0, 0.0),
+            Message.PanEnd,
+        )
+        assertEquals(listOf("down:20", "dragBegin", "drag:10,0", "dragEnd"), events)
+    }
+
+    @Test
+    fun releaseAllEndsDrag() {
+        val events = run(Profile(), Message.Pan(10.0, 0.0), Message.ReleaseAll)
+        assertEquals(listOf("down:20", "dragBegin", "drag:10,0", "dragEnd", "up:20"), events)
+    }
+
+    @Test
+    fun blockedDragIsSkippedUntilPanEnd() {
+        val sink = RecordingSink().apply { allowDrag = false }
+        val translator = Translator(Profile(), sink)
+        translator.handle(Message.Pan(10.0, 0.0))
+        translator.handle(Message.Pan(10.0, 0.0))
+        translator.handle(Message.PanEnd)
+        assertEquals(listOf("down:20", "dragBegin", "up:20"), sink.events)
     }
 }

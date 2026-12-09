@@ -18,6 +18,7 @@ class MessageTest {
             Message.RotateStep(clockwise = true),
             Message.RotateStep(clockwise = false),
             Message.Pan(3.0, -1.5),
+            Message.PanEnd,
             Message.ReleaseAll,
         )
         for (m in messages) {
@@ -35,5 +36,6 @@ class MessageTest {
         assertNull(Message.decode("zoom abc"))
         assertNull(Message.decode("pan 1"))
         assertNull(Message.decode("rot -2.5"))
+        assertNull(Message.decode("pan end now"))
     }
 }

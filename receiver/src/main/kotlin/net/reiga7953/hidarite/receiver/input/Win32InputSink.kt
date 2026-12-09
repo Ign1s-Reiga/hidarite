@@ -6,9 +6,10 @@ import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
 import net.reiga7953.hidarite.receiver.KeyChord
+import kotlin.math.roundToInt
 
 /**
- * SendInput でキーとホイールを送る。
+ * SendInput でキー、ホイール、マウスのドラッグを送る。
  *
  * SendInput は「今入力を受け取るウィンドウ」に届くので、描画ソフト以外（別の画面のチャット欄など）に
  * 文字が入ってしまわないよう、届く先のアプリが [filter] に合うときだけ送る。
@@ -45,6 +46,71 @@ class Win32InputSink(
         input.input.mi.time = WinDef.DWORD(0)
         input.input.mi.dwExtraInfo = BaseTSD.ULONG_PTR(0)
         dispatch(input)
+    }
+
+    // ドラッグ中の状態。カーソルの位置は自分で持っておき、絶対座標で動かす
+    // （相対移動だと Windows のマウスの加速がかかって、指の動きと比例しなくなるため）
+    private var dragOriginX = 0
+    private var dragOriginY = 0
+    private var dragX = 0.0
+    private var dragY = 0.0
+    private var dragging = false
+
+    override fun beginDrag(): Boolean {
+        if (dragging) return true
+        if (!allowed(probe.foregroundApp()) || !allowed(probe.appUnderCursor())) return false
+        val point = WinDef.POINT()
+        if (!User32.INSTANCE.GetCursorPos(point)) return false
+        dragOriginX = point.x
+        dragOriginY = point.y
+        dragX = point.x.toDouble()
+        dragY = point.y.toDouble()
+        dragging = true
+        sendMouse(MOUSEEVENTF_LEFTDOWN)
+        return true
+    }
+
+    override fun dragBy(dx: Double, dy: Double) {
+        if (!dragging) return
+        dragX += dx
+        dragY += dy
+        moveTo(dragX.roundToInt(), dragY.roundToInt())
+    }
+
+    override fun endDrag() {
+        if (!dragging) return
+        dragging = false
+        sendMouse(MOUSEEVENTF_LEFTUP)
+        // ペンで描いていた位置にカーソルを戻す
+        moveTo(dragOriginX, dragOriginY)
+    }
+
+    private fun sendMouse(flags: Long, dx: Int = 0, dy: Int = 0) {
+        val input = newInput()
+        input.type = WinDef.DWORD(INPUT_MOUSE)
+        input.input.setType("mi")
+        input.input.mi.dx = WinDef.LONG(dx.toLong())
+        input.input.mi.dy = WinDef.LONG(dy.toLong())
+        input.input.mi.mouseData = WinDef.DWORD(0)
+        input.input.mi.dwFlags = WinDef.DWORD(flags)
+        input.input.mi.time = WinDef.DWORD(0)
+        input.input.mi.dwExtraInfo = BaseTSD.ULONG_PTR(0)
+        dispatch(input)
+    }
+
+    /** 画面の座標（全モニターをまとめた仮想画面上のピクセル）へ動かす。 */
+    private fun moveTo(x: Int, y: Int) {
+        val user32 = User32.INSTANCE
+        val left = user32.GetSystemMetrics(SM_XVIRTUALSCREEN)
+        val top = user32.GetSystemMetrics(SM_YVIRTUALSCREEN)
+        val width = user32.GetSystemMetrics(SM_CXVIRTUALSCREEN).coerceAtLeast(2)
+        val height = user32.GetSystemMetrics(SM_CYVIRTUALSCREEN).coerceAtLeast(2)
+        val cx = x.coerceIn(left, left + width - 1)
+        val cy = y.coerceIn(top, top + height - 1)
+        // SendInput の絶対座標は仮想画面全体を 0〜65535 に割り当てたもの
+        val nx = ((cx - left) * 65535.0 / (width - 1)).roundToInt()
+        val ny = ((cy - top) * 65535.0 / (height - 1)).roundToInt()
+        sendMouse(MOUSEEVENTF_MOVE or MOUSEEVENTF_ABSOLUTE or MOUSEEVENTF_VIRTUALDESK, nx, ny)
     }
 
     private fun sendKey(vk: Int, up: Boolean) {
@@ -95,5 +161,14 @@ class Win32InputSink(
         const val KEYEVENTF_KEYUP = 0x0002L
         const val MOUSEEVENTF_WHEEL = 0x0800L
         const val MOUSEEVENTF_HWHEEL = 0x1000L
+        const val MOUSEEVENTF_MOVE = 0x0001L
+        const val MOUSEEVENTF_LEFTDOWN = 0x0002L
+        const val MOUSEEVENTF_LEFTUP = 0x0004L
+        const val MOUSEEVENTF_VIRTUALDESK = 0x4000L
+        const val MOUSEEVENTF_ABSOLUTE = 0x8000L
+        const val SM_XVIRTUALSCREEN = 76
+        const val SM_YVIRTUALSCREEN = 77
+        const val SM_CXVIRTUALSCREEN = 78
+        const val SM_CYVIRTUALSCREEN = 79
     }
 }

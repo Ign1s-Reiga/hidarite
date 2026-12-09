@@ -126,9 +126,36 @@ class ControllerTest {
     @Test
     fun settingsAreClampedToRange() {
         val controller = Controller(layout, GestureConfig()) {}
-        controller.settings = ClientSettings(rotateStepDeg = 0.1f)
+        controller.settings = ClientSettings(rotateStepDeg = 0.1f, panSpeed = 0.01f)
         assertEquals(ClientSettings.MIN_ROTATE_STEP_DEG, controller.settings.rotateStepDeg)
-        controller.settings = ClientSettings(rotateStepDeg = 500f)
+        assertEquals(ClientSettings.MIN_PAN_SPEED, controller.settings.panSpeed)
+        controller.settings = ClientSettings(rotateStepDeg = 500f, panSpeed = 100f)
         assertEquals(ClientSettings.MAX_ROTATE_STEP_DEG, controller.settings.rotateStepDeg)
+        assertEquals(ClientSettings.MAX_PAN_SPEED, controller.settings.panSpeed)
+    }
+
+    @Test
+    fun twoFingerSlideSendsScaledPanAndEnd() {
+        val out = mutableListOf<String>()
+        val controller = Controller(layout, GestureConfig()) { out += it }
+        controller.settings = ClientSettings(panSpeed = 2f)
+
+        controller.pointerDown(1, 100f, 100f, 0)
+        controller.pointerDown(2, 200f, 100f, 0)
+        // 2 本とも右へ 3 ポイントずつ、合計 60 ポイント
+        for (i in 1..20) {
+            controller.pointerMove(1, 100f + i * 3f, 100f, i * 16L)
+            controller.pointerMove(2, 200f + i * 3f, 100f, i * 16L)
+        }
+        controller.pointerUp(1, 400)
+        controller.pointerUp(2, 400)
+
+        val pans = out.filter { it.startsWith("pan ") && it != "pan end" }
+        assertTrue(pans.isNotEmpty())
+        assertTrue(out.none { it.startsWith("zoom") || it.startsWith("rot") })
+        val totalX = pans.sumOf { it.split(' ')[1].toDouble() }
+        // 遊び（約 10 ポイント）を除いた約 48 ポイントの 2 倍
+        assertTrue(totalX in 80.0..110.0, "totalX = $totalX")
+        assertEquals("pan end", out.last())
     }
 }

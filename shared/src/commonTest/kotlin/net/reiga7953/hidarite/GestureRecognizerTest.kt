@@ -43,6 +43,26 @@ class GestureRecognizerTest {
     }
 
     @Test
+    fun twoFingerSlideOnlyPans() {
+        val events = record {
+            down(1, 100f, 100f, 0)
+            down(2, 200f, 100f, 0)
+            for (i in 1..10) {
+                // 平行に右下へ。少しだけ指の間隔も変える
+                move(1, 100f + i * 6f, 100f + i * 3f, i * 16L)
+                move(2, 200f + i * 6f + i * 0.3f, 100f + i * 3f, i * 16L)
+            }
+            up(1, 200)
+            up(2, 200)
+        }
+        val transforms = events.filterIsInstance<GestureEvent.Transform>()
+        assertTrue(transforms.isNotEmpty())
+        assertTrue(transforms.all { it.scale == 1f && it.rotationDeg == 0f })
+        assertTrue(transforms.sumOf { it.panX.toDouble() } > 40.0)
+        assertEquals(GestureEvent.TransformEnd, events.last())
+    }
+
+    @Test
     fun pinchOutZoomsIn() {
         val events = record {
             down(1, 100f, 100f, 0)

@@ -27,7 +27,7 @@ class GestureRecognizer(
 
     private enum class Mode { NONE, DRAG, TRANSFORM }
 
-    private enum class Component { ZOOM, ROTATE, PAN }
+    private enum class Component { ZOOM, ROTATE, PAN, ZOOM_ROTATE }
 
     private val pointers = LinkedHashMap<Long, Pointer>()
     private var mode = Mode.NONE
@@ -143,6 +143,8 @@ class GestureRecognizer(
                     rotMag >= panMag -> Component.ROTATE
                     else -> Component.PAN
                 }
+            } else if (config.panExclusive) {
+                lock = if (panMag >= max(zoomMag, rotMag)) Component.PAN else Component.ZOOM_ROTATE
             }
             // 遊びの分は捨てる
             base = current
@@ -160,6 +162,7 @@ class GestureRecognizer(
             Component.ZOOM -> GestureEvent.Transform(scale, 0f, 0f, 0f)
             Component.ROTATE -> GestureEvent.Transform(1f, rotation, 0f, 0f)
             Component.PAN -> GestureEvent.Transform(1f, 0f, panX, panY)
+            Component.ZOOM_ROTATE -> GestureEvent.Transform(scale, rotation, 0f, 0f)
         }
         transformActive = true
         listener(event)

@@ -34,6 +34,7 @@ class Controller(
     private var dragAccumulated = 0f
 
     private var rotateAccumulated = 0f
+    private var panning = false
 
     /** iPad 側の設定。変えるとすぐ反映される。 */
     var settings: ClientSettings = ClientSettings()
@@ -117,6 +118,8 @@ class Controller(
     /** アプリが裏に回ったときなどに呼ぶ。押しっぱなしのキーが残らないようにする。 */
     fun releaseAll() {
         heldButtons.clear()
+        // 受信アプリは ReleaseAll で移動（ドラッグ）も終わらせる
+        panning = false
         emit(Message.ReleaseAll)
     }
 
@@ -130,7 +133,9 @@ class Controller(
                 if (event.scale != 1f) emit(Message.Zoom(event.scale.toDouble()))
                 if (event.rotationDeg != 0f) rotate(event.rotationDeg)
                 if (event.panX != 0f || event.panY != 0f) {
-                    emit(Message.Pan(event.panX.toDouble(), event.panY.toDouble()))
+                    val speed = settings.panSpeed
+                    emit(Message.Pan((event.panX * speed).toDouble(), (event.panY * speed).toDouble()))
+                    panning = true
                 }
             }
 
@@ -150,8 +155,14 @@ class Controller(
 
             GestureEvent.DragEnd -> dragAccumulated = 0f
 
-            // 指を離したら、1 回分に届かなかった回転は捨てる
-            GestureEvent.TransformEnd -> rotateAccumulated = 0f
+            GestureEvent.TransformEnd -> {
+                // 指を離したら、1 回分に届かなかった回転は捨てる
+                rotateAccumulated = 0f
+                if (panning) {
+                    panning = false
+                    emit(Message.PanEnd)
+                }
+            }
         }
     }
 

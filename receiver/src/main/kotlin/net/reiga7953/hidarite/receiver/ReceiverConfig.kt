@@ -24,7 +24,15 @@ enum class RotateMode {
     SHIFT_WHEEL,
 }
 
-enum class PanMode { NONE, WHEEL }
+enum class PanMode {
+    NONE,
+
+    /** ホイールでスクロールする。 */
+    WHEEL,
+
+    /** 手のひらツールのキー（panKey）を押したまま、マウスの左ボタンでドラッグする。 */
+    HAND_DRAG,
+}
 
 /**
  * 描画ソフトごとの「ジェスチャーをどの入力に変えるか」。
@@ -42,8 +50,10 @@ data class Profile(
     val rotateRight: String = "^",
     /** shift_wheel のとき、回転の向きを逆にする。 */
     val invertRotate: Boolean = false,
-    val panMode: PanMode = PanMode.NONE,
-    /** 指をこの距離だけ動かすごとにホイール 1 段分スクロールする。 */
+    val panMode: PanMode = PanMode.HAND_DRAG,
+    /** hand_drag のとき押しておく、手のひらツールに切り替えるキー。 */
+    val panKey: String = "space",
+    /** wheel のとき、この距離（ピクセル）だけ動かすごとにホイール 1 段分スクロールする。 */
     val panStepPx: Double = 40.0,
     val invertPan: Boolean = false,
 ) {
@@ -75,6 +85,7 @@ data class Profile(
                 rotateRight = str("rotate.right", defaults.rotateRight),
                 invertRotate = bool("rotate.invert", defaults.invertRotate),
                 panMode = enumOrDefault(raw("pan.mode"), defaults.panMode),
+                panKey = str("pan.key", defaults.panKey),
                 panStepPx = dbl("pan.stepPx", defaults.panStepPx).coerceAtLeast(1.0),
                 invertPan = bool("pan.invert", defaults.invertPan),
             )
@@ -177,7 +188,7 @@ data class ReceiverConfig(
             |# 2 本指の拡大縮小 zoom.mode: ctrl_wheel（Ctrl+ホイール）/ wheel（ホイールだけ）/ keys（zoom.in と zoom.out を送る）
             |# 2 本指の回転 rotate.mode: keys（rotate.left と rotate.right を送る）/ shift_wheel（Shift+ホイール）
             |#   指を何度回すごとに 1 回回転させるかは、iPad 側の設定画面で決める
-            |# 2 本指の移動 pan.mode: none / wheel
+            |# 2 本指の移動 pan.mode: hand_drag（pan.key を押しながらドラッグ）/ wheel（ホイールでスクロール）/ none
             |#
             |# クリスタ（既定値と同じ）
             |#clipstudiopaint.zoom.mode=ctrl_wheel

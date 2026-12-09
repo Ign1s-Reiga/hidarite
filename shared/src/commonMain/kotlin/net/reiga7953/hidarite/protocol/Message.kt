@@ -6,19 +6,21 @@ package net.reiga7953.hidarite.protocol
  * 1 メッセージ = 1 行のテキストで、空白区切り。依存ライブラリを増やさないために手書きしている。
  *
  * ```
- * hello 1
+ * hello 3
  * key tap ctrl+z
  * key down space
  * zoom 1.0234
  * rot cw
  * pan 3.0 -1.5
+ * pan end
  * release
  * ```
  */
 /**
  * 2: 回転を「角度」ではなく「1 回分」で送るようにした（何度ごとに 1 回にするかはクライアント側で決める）。
+ * 3: 移動を PC の画面のピクセル単位（クライアント側で速さを掛けたあと）にし、終わりを「pan end」で知らせるようにした。
  */
-const val PROTOCOL_VERSION: Int = 2
+const val PROTOCOL_VERSION: Int = 3
 
 enum class KeyAction(val wire: String) {
     DOWN("down"),
@@ -44,8 +46,11 @@ sealed interface Message {
     /** キャンバスを 1 回分回す。1 回が何度の指の動きに当たるかはクライアントの設定で決まる。 */
     data class RotateStep(val clockwise: Boolean) : Message
 
-    /** 前回からの移動量（iPad 側のポイント単位）。 */
+    /** 前回からの移動量。PC の画面のピクセル単位（iPad 側で速さを掛けたもの）。 */
     data class Pan(val dx: Double, val dy: Double) : Message
+
+    /** 2 本指の移動が終わった。 */
+    data object PanEnd : Message
 
     /** 押しっぱなしのキーを全部離す。切断時や画面を離れたときに送る。 */
     data object ReleaseAll : Message
@@ -56,6 +61,7 @@ sealed interface Message {
         is Zoom -> "zoom $factor"
         is RotateStep -> if (clockwise) "rot cw" else "rot ccw"
         is Pan -> "pan $dx $dy"
+        PanEnd -> "pan end"
         ReleaseAll -> "release"
     }
 
@@ -78,6 +84,7 @@ sealed interface Message {
                     else -> null
                 }
                 "pan" -> {
+                    if (parts.getOrNull(1) == "end") return if (parts.size == 2) PanEnd else null
                     val dx = parts.getOrNull(1)?.toDoubleOrNull() ?: return null
                     val dy = parts.getOrNull(2)?.toDoubleOrNull() ?: return null
                     Pan(dx, dy)

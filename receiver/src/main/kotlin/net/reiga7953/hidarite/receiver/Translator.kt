@@ -29,8 +29,16 @@ class Translator(
     private var panXAccumulated = 0.0
     private var panYAccumulated = 0.0
 
+    // 手のひらツールでドラッグ中なら、そのために押したキー（もともと押されていたキーは含まない）
+    private var handDragKeys: List<Int>? = null
+
+    // ドラッグを始められなかった（対象外のアプリの上だった）ので、PanEnd まで移動を無視する
+    private var panBlocked = false
+
     fun handle(message: Message) {
-        if (message is Message.Zoom || message is Message.RotateStep || message is Message.Pan) {
+        // ドラッグの途中ではプロファイルを変えない（手のひらツールのキーを押したままになるのを防ぐ）
+        val gesture = message is Message.Zoom || message is Message.RotateStep || message is Message.Pan
+        if (gesture && handDragKeys == null) {
             updateProfile()
         }
         when (message) {
@@ -39,11 +47,13 @@ class Translator(
             is Message.Zoom -> zoom(message.factor)
             is Message.RotateStep -> rotateStep(message.clockwise)
             is Message.Pan -> pan(message.dx, message.dy)
+            Message.PanEnd -> endPan()
             Message.ReleaseAll -> releaseAll()
         }
     }
 
     fun releaseAll() {
+        endPan()
         // JDK 21 の SequencedCollection.reversed() に解決されないよう、List にしてから逆順にする
         for (vk in held.toList().asReversed()) sink.keyUp(vk)
         held.clear()
@@ -128,7 +138,43 @@ class Translator(
     }
 
     private fun pan(dx: Double, dy: Double) {
-        if (profile.panMode == PanMode.NONE) return
+        when (profile.panMode) {
+            PanMode.NONE -> Unit
+            PanMode.HAND_DRAG -> handDrag(dx, dy)
+            PanMode.WHEEL -> wheelPan(dx, dy)
+        }
+    }
+
+    /** 手のひらツールのキーを押しながら左ボタンでドラッグする。指の動きにそのままついてくる。 */
+    private fun handDrag(dx: Double, dy: Double) {
+        if (panBlocked) return
+        if (handDragKeys == null) {
+            val chord = chord(profile.panKey) ?: return
+            // 「手のひら」ボタンなどで既に押されているキーは押し直さず、あとで離しもしない
+            val keys = chord.keys.filter { it !in held }
+            keys.forEach { held.add(it); sink.keyDown(it) }
+            if (!sink.beginDrag()) {
+                keys.asReversed().forEach { held.remove(it); sink.keyUp(it) }
+                panBlocked = true
+                return
+            }
+            handDragKeys = keys
+        }
+        val sign = if (profile.invertPan) -1.0 else 1.0
+        sink.dragBy(dx * sign, dy * sign)
+    }
+
+    private fun endPan() {
+        panBlocked = false
+        panXAccumulated = 0.0
+        panYAccumulated = 0.0
+        val keys = handDragKeys ?: return
+        handDragKeys = null
+        sink.endDrag()
+        keys.asReversed().forEach { held.remove(it); sink.keyUp(it) }
+    }
+
+    private fun wheelPan(dx: Double, dy: Double) {
         val sign = if (profile.invertPan) -1 else 1
         panXAccumulated += dx
         panYAccumulated += dy
