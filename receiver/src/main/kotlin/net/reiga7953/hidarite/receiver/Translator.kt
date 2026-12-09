@@ -9,21 +9,30 @@ import kotlin.math.ln
 /**
  * 受け取ったメッセージを、実際のキー入力・ホイール入力に変える。
  * 1 つの接続につき 1 つ作る。押しっぱなしのキーを覚えておき、切断時に必ず離す。
+ *
+ * @param currentProfile 今の前面のアプリに合ったプロファイルを返す。ジェスチャーを受け取るたびに呼ぶ
  */
 class Translator(
-    private val profile: Profile,
+    private val currentProfile: () -> Profile,
     private val sink: InputSink,
     private val log: (String) -> Unit = {},
 ) {
+    /** プロファイルが 1 つに決まっているとき（テストなど）。 */
+    constructor(profile: Profile, sink: InputSink, log: (String) -> Unit = {}) : this({ profile }, sink, log)
+
     private val held = linkedSetOf<Int>()
     private val chordCache = mutableMapOf<String, KeyChord?>()
 
+    private var profile: Profile = currentProfile()
     private var zoomAccumulated = 0.0
     private var rotateAccumulated = 0.0
     private var panXAccumulated = 0.0
     private var panYAccumulated = 0.0
 
     fun handle(message: Message) {
+        if (message is Message.Zoom || message is Message.Rotate || message is Message.Pan) {
+            updateProfile()
+        }
         when (message) {
             is Message.Hello -> log("iPad が接続しました（プロトコル v${message.version}）")
             is Message.Key -> key(message)
@@ -82,6 +91,7 @@ class Translator(
             ZoomMode.CTRL_WHEEL -> withModifier(KeyChord.VK_CONTROL) {
                 sink.wheel(if (zoomIn) WHEEL_DELTA else -WHEEL_DELTA, horizontal = false)
             }
+            ZoomMode.WHEEL -> sink.wheel(if (zoomIn) WHEEL_DELTA else -WHEEL_DELTA, horizontal = false)
             ZoomMode.KEYS -> chord(if (zoomIn) profile.zoomIn else profile.zoomOut)?.let(::tap)
         }
     }
@@ -90,12 +100,35 @@ class Translator(
         rotateAccumulated += degrees
         val step = profile.rotateStepDeg
         while (rotateAccumulated >= step) {
-            chord(profile.rotateRight)?.let(::tap)
+            rotateStep(clockwise = true)
             rotateAccumulated -= step
         }
         while (rotateAccumulated <= -step) {
-            chord(profile.rotateLeft)?.let(::tap)
+            rotateStep(clockwise = false)
             rotateAccumulated += step
+        }
+    }
+
+    private fun rotateStep(clockwise: Boolean) {
+        when (profile.rotateMode) {
+            RotateMode.KEYS -> chord(if (clockwise) profile.rotateRight else profile.rotateLeft)?.let(::tap)
+            RotateMode.SHIFT_WHEEL -> withModifier(KeyChord.VK_SHIFT) {
+                // 時計回りをホイールの手前（負）に割り当てる。逆なら rotate.invert で反転する
+                val delta = if (clockwise != profile.invertRotate) -WHEEL_DELTA else WHEEL_DELTA
+                sink.wheel(delta, horizontal = false)
+            }
+        }
+    }
+
+    /** 前面のアプリが変わってプロファイルが変わったら、途中まで溜めた量は捨てる。 */
+    private fun updateProfile() {
+        val next = currentProfile()
+        if (next != profile) {
+            profile = next
+            zoomAccumulated = 0.0
+            rotateAccumulated = 0.0
+            panXAccumulated = 0.0
+            panYAccumulated = 0.0
         }
     }
 

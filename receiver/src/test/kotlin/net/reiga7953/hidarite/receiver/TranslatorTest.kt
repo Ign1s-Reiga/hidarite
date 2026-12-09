@@ -74,4 +74,29 @@ class TranslatorTest {
         assertNull(KeyChord.parse("ctrl+"))
         assertNull(KeyChord.parse("hyper+z"))
     }
+
+    @Test
+    fun ibisPaintRotatesWithShiftWheelAndZoomsWithPlainWheel() {
+        val events = run(
+            Profile.builtIn("ibispaint"),
+            Message.Rotate(20.0), // 時計回りに 1 回
+            Message.Rotate(-30.0), // 残り 5 度 - 30 度 = -25 度 → 反時計回りに 1 回
+            Message.Zoom(1.2), // 1 段
+        )
+        assertEquals(
+            listOf("down:10", "wheel:v:-120", "up:10", "down:10", "wheel:v:120", "up:10", "wheel:v:120"),
+            events,
+        )
+    }
+
+    @Test
+    fun profileFollowsCurrentApp() {
+        val sink = RecordingSink()
+        var current = Profile.builtIn("clipstudiopaint")
+        val translator = Translator({ current }, sink)
+        translator.handle(Message.Rotate(16.0))
+        current = Profile.builtIn("ibispaint")
+        translator.handle(Message.Rotate(16.0))
+        assertEquals(listOf("down:DE", "up:DE", "down:10", "wheel:v:-120", "up:10"), sink.events)
+    }
 }

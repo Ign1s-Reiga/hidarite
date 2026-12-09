@@ -26,9 +26,15 @@ import java.net.InetAddress
  *
  * /qr は接続用の QR コードのページ。トークンが見えてしまうので、この PC からのアクセスにだけ答える。
  *
+ * @param currentProfile 今の前面のアプリに合ったプロファイルを返す
  * @param onReady 待ち受けを始めたときに呼ばれる
  */
-fun runServer(config: ReceiverConfig, sink: InputSink, onReady: () -> Unit = {}) {
+fun runServer(
+    config: ReceiverConfig,
+    sink: InputSink,
+    currentProfile: () -> Profile,
+    onReady: () -> Unit = {},
+) {
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
         install(WebSockets)
         monitor.subscribe(ServerReady) { onReady() }
@@ -39,7 +45,7 @@ fun runServer(config: ReceiverConfig, sink: InputSink, onReady: () -> Unit = {})
                     close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "invalid token"))
                     return@webSocket
                 }
-                val translator = Translator(config.profile, sink, ::log)
+                val translator = Translator(currentProfile, sink, ::log)
                 try {
                     for (frame in incoming) {
                         if (frame !is Frame.Text) continue

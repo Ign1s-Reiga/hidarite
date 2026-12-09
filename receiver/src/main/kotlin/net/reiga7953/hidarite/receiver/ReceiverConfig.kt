@@ -5,12 +5,29 @@ import java.security.SecureRandom
 import java.util.Base64
 import java.util.Properties
 
-enum class ZoomMode { CTRL_WHEEL, KEYS }
+enum class ZoomMode {
+    /** Ctrl を押しながらホイール。 */
+    CTRL_WHEEL,
+
+    /** ホイールだけ。 */
+    WHEEL,
+
+    /** zoomIn / zoomOut のキーを送る。 */
+    KEYS,
+}
+
+enum class RotateMode {
+    /** rotateLeft / rotateRight のキーを送る。 */
+    KEYS,
+
+    /** Shift を押しながらホイール。 */
+    SHIFT_WHEEL,
+}
 
 enum class PanMode { NONE, WHEEL }
 
 /**
- * 描画ソフトごとの「ジェスチャーをどのキーに変えるか」。
+ * 描画ソフトごとの「ジェスチャーをどの入力に変えるか」。
  * キー名は [KeyChord] の書式（JIS 配列の刻印に合わせている）。
  */
 data class Profile(
@@ -19,20 +36,65 @@ data class Profile(
     val zoomStepRatio: Double = 1.15,
     val zoomIn: String = "ctrl+;",
     val zoomOut: String = "ctrl+-",
-    /** 指をこの角度だけ回すごとに 1 回回転キーを送る。ソフト側の 1 回あたりの回転角に合わせる。 */
+    val rotateMode: RotateMode = RotateMode.KEYS,
+    /** 指をこの角度だけ回すごとに 1 回回転させる。ソフト側の 1 回あたりの回転角に合わせる。 */
     val rotateStepDeg: Double = 15.0,
     val rotateLeft: String = "-",
+    /** JIS 配列の「^」キー。US 配列の「'」と同じキーで、クリスタの既定の右回転。 */
     val rotateRight: String = "^",
+    /** shift_wheel のとき、回転の向きを逆にする。 */
+    val invertRotate: Boolean = false,
     val panMode: PanMode = PanMode.NONE,
     /** 指をこの距離だけ動かすごとにホイール 1 段分スクロールする。 */
     val panStepPx: Double = 40.0,
     val invertPan: Boolean = false,
-)
+) {
+    companion object {
+        /** アプリごとの組み込みの既定値。app は [ReceiverConfig.targetApps] の要素。 */
+        fun builtIn(app: String?): Profile = when (app) {
+            // ibisPaint の Windows 版: ホイールで拡大縮小、Shift+ホイールで回転
+            "ibispaint" -> Profile(zoomMode = ZoomMode.WHEEL, rotateMode = RotateMode.SHIFT_WHEEL)
+            // クリスタ: Ctrl+ホイールで拡大縮小、「-」「^」（US 配列の「'」）で 15 度ずつ回転
+            else -> Profile()
+        }
+
+        /**
+         * properties から、prefix（例: "ibispaint."）付きのキーで上書きしたプロファイルを作る。
+         * 書かれていない項目は defaults のまま。
+         */
+        internal fun from(props: Properties, prefix: String, defaults: Profile): Profile {
+            fun raw(key: String) = props.getProperty(prefix + key)?.trim()?.takeIf { it.isNotEmpty() }
+            fun str(key: String, default: String) = raw(key) ?: default
+            fun dbl(key: String, default: Double) = raw(key)?.toDoubleOrNull() ?: default
+            fun bool(key: String, default: Boolean) = raw(key)?.toBooleanStrictOrNull() ?: default
+            return Profile(
+                zoomMode = enumOrDefault(raw("zoom.mode"), defaults.zoomMode),
+                zoomStepRatio = dbl("zoom.stepRatio", defaults.zoomStepRatio).coerceAtLeast(1.01),
+                zoomIn = str("zoom.in", defaults.zoomIn),
+                zoomOut = str("zoom.out", defaults.zoomOut),
+                rotateMode = enumOrDefault(raw("rotate.mode"), defaults.rotateMode),
+                rotateStepDeg = dbl("rotate.stepDeg", defaults.rotateStepDeg).coerceAtLeast(1.0),
+                rotateLeft = str("rotate.left", defaults.rotateLeft),
+                rotateRight = str("rotate.right", defaults.rotateRight),
+                invertRotate = bool("rotate.invert", defaults.invertRotate),
+                panMode = enumOrDefault(raw("pan.mode"), defaults.panMode),
+                panStepPx = dbl("pan.stepPx", defaults.panStepPx).coerceAtLeast(1.0),
+                invertPan = bool("pan.invert", defaults.invertPan),
+            )
+        }
+
+        private inline fun <reified E : Enum<E>> enumOrDefault(value: String?, default: E): E =
+            enumValues<E>().firstOrNull { it.name.equals(value, ignoreCase = true) } ?: default
+    }
+}
 
 data class ReceiverConfig(
     val port: Int,
     val token: String,
-    val profile: Profile,
+    /** targetApps の要素ごとのプロファイル。 */
+    val profiles: Map<String, Profile> = emptyMap(),
+    /** どの targetApps にも当てはまらないとき（targetApps が空のときなど）のプロファイル。 */
+    val fallbackProfile: Profile = Profile(),
     /** 起動したら、接続用の QR コードのページをこの PC のブラウザで開く。 */
     val openQrOnStart: Boolean = true,
     /**
@@ -41,6 +103,9 @@ data class ReceiverConfig(
      */
     val targetApps: List<String> = DEFAULT_TARGET_APPS,
 ) {
+    /** app は [targetApps] の要素（前面のアプリに合ったもの）。 */
+    fun profileFor(app: String?): Profile = app?.let { profiles[it] } ?: fallbackProfile
+
     companion object {
         const val DEFAULT_PORT = 7953
         val DEFAULT_TARGET_APPS = listOf("clipstudiopaint", "ibispaint")
@@ -58,36 +123,28 @@ data class ReceiverConfig(
 
             val token = props.getProperty("token")?.trim()?.takeIf { it.isNotEmpty() }
                 ?: generateToken().also { saveToken(file, it) }
+            return fromProperties(props, token)
+        }
 
-            val defaults = Profile()
+        internal fun fromProperties(props: Properties, token: String): ReceiverConfig {
             fun str(key: String, default: String) = props.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() } ?: default
-            fun dbl(key: String, default: Double) = props.getProperty(key)?.trim()?.toDoubleOrNull() ?: default
 
-            val profile = Profile(
-                zoomMode = enumOrDefault(str("zoom.mode", ""), defaults.zoomMode),
-                zoomStepRatio = dbl("zoom.stepRatio", defaults.zoomStepRatio).coerceAtLeast(1.01),
-                zoomIn = str("zoom.in", defaults.zoomIn),
-                zoomOut = str("zoom.out", defaults.zoomOut),
-                rotateStepDeg = dbl("rotate.stepDeg", defaults.rotateStepDeg).coerceAtLeast(1.0),
-                rotateLeft = str("rotate.left", defaults.rotateLeft),
-                rotateRight = str("rotate.right", defaults.rotateRight),
-                panMode = enumOrDefault(str("pan.mode", ""), defaults.panMode),
-                panStepPx = dbl("pan.stepPx", defaults.panStepPx).coerceAtLeast(1.0),
-                invertPan = str("pan.invert", "false").toBoolean(),
-            )
+            // 空文字（target.apps=）なら全アプリに送る。キー自体が無ければ既定のアプリだけ
+            val targetApps = props.getProperty("target.apps")
+                ?.split(',')?.map { it.trim().lowercase() }?.filter { it.isNotEmpty() }
+                ?: DEFAULT_TARGET_APPS
+
             return ReceiverConfig(
                 port = str("port", "").toIntOrNull() ?: DEFAULT_PORT,
                 token = token,
-                profile = profile,
+                // アプリごとの設定は「アプリ名.」を頭に付ける（例: ibispaint.rotate.mode）
+                profiles = targetApps.associateWith { app -> Profile.from(props, "$app.", Profile.builtIn(app)) },
+                // 頭に何も付けない設定は、どのアプリにも当てはまらないときに使う
+                fallbackProfile = Profile.from(props, "", Profile()),
                 openQrOnStart = str("qr.open", "true").toBoolean(),
-                // 空文字（target.apps=）なら全アプリに送る。キー自体が無ければ既定のアプリだけ
-                targetApps = props.getProperty("target.apps")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
-                    ?: DEFAULT_TARGET_APPS,
+                targetApps = targetApps,
             )
         }
-
-        private inline fun <reified E : Enum<E>> enumOrDefault(value: String, default: E): E =
-            enumValues<E>().firstOrNull { it.name.equals(value, ignoreCase = true) } ?: default
 
         private fun generateToken(): String {
             val bytes = ByteArray(12)
@@ -118,21 +175,24 @@ data class ReceiverConfig(
             |# 別の画面の入力欄などに文字が入らないようにするため。空にするとどのアプリにも送る
             |target.apps=clipstudiopaint,ibispaint
             |
-            |# 2 本指の拡大縮小: ctrl_wheel（Ctrl+ホイール）か keys（下の zoom.in / zoom.out を送る）
-            |zoom.mode=ctrl_wheel
-            |zoom.stepRatio=1.15
-            |zoom.in=ctrl+;
-            |zoom.out=ctrl+-
-            |
-            |# 2 本指の回転。描画ソフト側の回転ショートカットと 1 回あたりの角度に合わせる（既定値は要確認）
-            |rotate.stepDeg=15
-            |rotate.left=-
-            |rotate.right=^
-            |
-            |# 2 本指の移動: none か wheel
-            |pan.mode=none
-            |pan.stepPx=40
-            |pan.invert=false
+            |# ジェスチャーの送り方はアプリごとに決める。「アプリ名.」を頭に付けて書く（書かなければ組み込みの既定値）
+            |#
+            |# 2 本指の拡大縮小 zoom.mode: ctrl_wheel（Ctrl+ホイール）/ wheel（ホイールだけ）/ keys（zoom.in と zoom.out を送る）
+            |# 2 本指の回転 rotate.mode: keys（rotate.left と rotate.right を送る）/ shift_wheel（Shift+ホイール）
+            |#   rotate.stepDeg は指を何度回すごとに 1 回回転させるか。ソフト側の 1 回あたりの角度に合わせる
+            |# 2 本指の移動 pan.mode: none / wheel
+            |#
+            |# クリスタ（既定値と同じ）
+            |#clipstudiopaint.zoom.mode=ctrl_wheel
+            |#clipstudiopaint.rotate.mode=keys
+            |#clipstudiopaint.rotate.left=-
+            |#clipstudiopaint.rotate.right=^
+            |#clipstudiopaint.rotate.stepDeg=15
+            |#
+            |# ibisPaint（既定値と同じ）
+            |#ibispaint.zoom.mode=wheel
+            |#ibispaint.rotate.mode=shift_wheel
+            |#ibispaint.rotate.invert=false
             |
             |# 起動したら、接続用の QR コードのページ（http://localhost:ポート/qr）をこの PC のブラウザで開く
             |qr.open=true
