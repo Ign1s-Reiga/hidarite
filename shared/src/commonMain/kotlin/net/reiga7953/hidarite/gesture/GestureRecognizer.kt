@@ -1,0 +1,190 @@
+package net.reiga7953.hidarite.gesture
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.max
+
+/**
+ * 生のタッチ点からジェスチャーを判定する。Web 版と iOS 版で同じものを使う。
+ *
+ * 座標は画面上のポイント（y は下向きが正）、時刻はミリ秒。
+ * スレッドセーフではないので、UI スレッドからだけ呼ぶこと。
+ */
+class GestureRecognizer(
+    private val config: GestureConfig = GestureConfig(),
+    private val listener: (GestureEvent) -> Unit,
+) {
+    private class Pointer(val startX: Float, val startY: Float) {
+        var x = startX
+        var y = startY
+        var prevX = startX
+        var prevY = startY
+    }
+
+    private class TwoFinger(val cx: Float, val cy: Float, val distance: Float, val angleDeg: Float)
+
+    private enum class Mode { NONE, DRAG, TRANSFORM }
+
+    private enum class Component { ZOOM, ROTATE, PAN }
+
+    private val pointers = LinkedHashMap<Long, Pointer>()
+    private var mode = Mode.NONE
+
+    // 1 回のセッション（最初の指が置かれてから全部の指が離れるまで）の状態
+    private var sessionStartMs = 0L
+    private var maxPointers = 0
+    private var exceededTapSlop = false
+    private var gestureStarted = false
+    private var lock: Component? = null
+
+    // 2 本指の基準。指の本数が変わるたびに取り直す
+    private var base: TwoFinger? = null
+    private var origin: TwoFinger? = null
+
+    val activePointers: Int get() = pointers.size
+
+    fun down(id: Long, x: Float, y: Float, timeMs: Long) {
+        if (pointers.isEmpty()) {
+            sessionStartMs = timeMs
+            maxPointers = 0
+            exceededTapSlop = false
+            gestureStarted = false
+            lock = null
+            mode = Mode.NONE
+        }
+        if (mode == Mode.DRAG) {
+            listener(GestureEvent.DragEnd)
+            mode = Mode.NONE
+        }
+        pointers[id] = Pointer(x, y)
+        maxPointers = max(maxPointers, pointers.size)
+        resetTwoFinger()
+    }
+
+    @Suppress("UNUSED_PARAMETER")
+    fun move(id: Long, x: Float, y: Float, timeMs: Long) {
+        val p = pointers[id] ?: return
+        p.prevX = p.x
+        p.prevY = p.y
+        p.x = x
+        p.y = y
+        if (hypot(x - p.startX, y - p.startY) > config.tapSlopPx) exceededTapSlop = true
+        when (pointers.size) {
+            1 -> handleOne(p)
+            2 -> handleTwo()
+            else -> Unit // 3 本以上はタップ判定にだけ使う
+        }
+    }
+
+    fun up(id: Long, timeMs: Long) {
+        pointers.remove(id) ?: return
+        if (pointers.isNotEmpty()) {
+            resetTwoFinger()
+            return
+        }
+        if (mode == Mode.DRAG) listener(GestureEvent.DragEnd)
+        val isTap = !gestureStarted &&
+            !exceededTapSlop &&
+            timeMs - sessionStartMs <= config.tapMaxMs
+        if (isTap) listener(GestureEvent.Tap(maxPointers))
+        mode = Mode.NONE
+    }
+
+    fun cancel(id: Long) {
+        pointers.remove(id) ?: return
+        gestureStarted = true // キャンセルされたセッションはタップにしない
+        if (pointers.isNotEmpty()) {
+            resetTwoFinger()
+            return
+        }
+        if (mode == Mode.DRAG) listener(GestureEvent.DragEnd)
+        mode = Mode.NONE
+    }
+
+    private fun handleOne(p: Pointer) {
+        // 途中で指が増えたセッションでは 1 本指ドラッグにしない
+        if (maxPointers != 1) return
+        when (mode) {
+            Mode.NONE -> if (hypot(p.x - p.startX, p.y - p.startY) > config.dragSlopPx) {
+                // 遊びの分は捨てて、次の移動から差分を流す
+                mode = Mode.DRAG
+                gestureStarted = true
+            }
+            Mode.DRAG -> listener(GestureEvent.Drag(p.x - p.prevX, p.y - p.prevY))
+            Mode.TRANSFORM -> Unit
+        }
+    }
+
+    private fun handleTwo() {
+        val current = twoFinger()
+        val b = base
+        val o = origin
+        if (b == null || o == null) {
+            base = current
+            origin = current
+            return
+        }
+
+        if (mode != Mode.TRANSFORM) {
+            val zoomMag = abs(current.distance - o.distance) / config.transformSlopPx
+            val panMag = hypot(current.cx - o.cx, current.cy - o.cy) / config.transformSlopPx
+            val rotMag = abs(angleDelta(current.angleDeg, o.angleDeg)) / config.rotateSlopDeg
+            if (max(zoomMag, max(panMag, rotMag)) < 1f) return
+            mode = Mode.TRANSFORM
+            gestureStarted = true
+            if (config.lockToDominant) {
+                lock = when {
+                    zoomMag >= panMag && zoomMag >= rotMag -> Component.ZOOM
+                    rotMag >= panMag -> Component.ROTATE
+                    else -> Component.PAN
+                }
+            }
+            // 遊びの分は捨てる
+            base = current
+            return
+        }
+
+        val scale = if (b.distance > 1f) current.distance / b.distance else 1f
+        val rotation = angleDelta(current.angleDeg, b.angleDeg)
+        val panX = current.cx - b.cx
+        val panY = current.cy - b.cy
+        base = current
+
+        val event = when (lock) {
+            null -> GestureEvent.Transform(scale, rotation, panX, panY)
+            Component.ZOOM -> GestureEvent.Transform(scale, 0f, 0f, 0f)
+            Component.ROTATE -> GestureEvent.Transform(1f, rotation, 0f, 0f)
+            Component.PAN -> GestureEvent.Transform(1f, 0f, panX, panY)
+        }
+        listener(event)
+    }
+
+    private fun twoFinger(): TwoFinger {
+        val iter = pointers.values.iterator()
+        val a = iter.next()
+        val c = iter.next()
+        val dx = c.x - a.x
+        val dy = c.y - a.y
+        return TwoFinger(
+            cx = (a.x + c.x) / 2f,
+            cy = (a.y + c.y) / 2f,
+            distance = hypot(dx, dy),
+            angleDeg = (atan2(dy, dx) * 180.0 / PI).toFloat(),
+        )
+    }
+
+    private fun resetTwoFinger() {
+        base = null
+        origin = null
+    }
+}
+
+/** a - b を (-180, 180] に収める。 */
+internal fun angleDelta(a: Float, b: Float): Float {
+    var d = a - b
+    while (d > 180f) d -= 360f
+    while (d <= -180f) d += 360f
+    return d
+}

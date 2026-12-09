@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="hidarite">
+  <title>hidarite</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="status" data-state="connecting">接続中…</header>
+  <main>
+    <aside id="controls">
+      <section id="buttons"></section>
+      <section id="knob-area">
+        <div id="knob">
+          <div id="knob-face">
+            <div class="knob-indicator"></div>
+          </div>
+        </div>
+        <span id="knob-label"></span>
+      </section>
+    </aside>
+    <section id="surface">
+      <p class="hint">2本指: 拡大縮小・回転 ／ 2本指タップ: 取り消し ／ 3本指タップ: やり直し</p>
+    </section>
+  </main>
+  <script src="hidarite.js"></script>
+</body>
+</html>

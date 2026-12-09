@@ -1,0 +1,179 @@
+:root {
+  color-scheme: dark;
+  --bg: #111318;
+  --glass: rgba(255, 255, 255, 0.08);
+  --glass-strong: rgba(255, 255, 255, 0.18);
+  --edge: rgba(255, 255, 255, 0.16);
+  --text: #e8eaf0;
+  --muted: #8b90a0;
+  --ok: #4ade80;
+  --ng: #f87171;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: radial-gradient(circle at 20% 10%, #2a2f45, var(--bg) 60%);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  /* Safari 自体のズーム・スクロール・長押しメニュー・選択を止める */
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+#status {
+  padding: 6px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+#status[data-state="open"] { color: var(--ok); }
+#status[data-state="closed"] { color: var(--ng); }
+
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(220px, 34%) 1fr;
+  gap: 12px;
+  padding: 0 12px 12px;
+  min-height: 0;
+}
+
+#controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+#buttons {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 10px;
+  min-height: 0;
+}
+
+#knob-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+#knob {
+  width: min(180px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--edge);
+  background:
+    repeating-conic-gradient(from -1deg, var(--edge) 0deg 2deg, transparent 2deg 15deg),
+    var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#knob-face {
+  width: 72%;
+  height: 72%;
+  border-radius: 50%;
+  border: 1px solid var(--edge);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06) 70%);
+  position: relative;
+  pointer-events: none;
+}
+
+#knob.active #knob-face {
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.1) 70%);
+}
+
+.knob-indicator {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  width: 6px;
+  height: 18%;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: var(--text);
+}
+
+#knob-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.key {
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 80ms ease, background 80ms ease;
+}
+
+.key[data-mode="hold"]::after {
+  content: "長押し";
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.key.pressed {
+  background: var(--glass-strong);
+  transform: scale(0.96);
+}
+
+#surface {
+  position: relative;
+  border: 1px solid var(--edge);
+  border-radius: 28px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+#surface .hint {
+  margin: 16px;
+  font-size: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.touch-dot {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--edge);
+  pointer-events: none;
+}

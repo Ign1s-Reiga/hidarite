@@ -1,0 +1,177 @@
+// 下書き: Mac の Xcode でまだビルドしていない
+import SwiftUI
+import HidariteShared
+
+struct ContentView: View {
+    @StateObject private var connection = Connection()
+    @State private var controller: Controller?
+    @AppStorage("host") private var host = "192.168.0.10"
+    @AppStorage("port") private var port = 7953
+    @AppStorage("token") private var token = ""
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.indigo.opacity(0.6), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .ignoresSafeArea()
+
+            if let controller {
+                HStack(spacing: 16) {
+                    VStack(spacing: 16) {
+                        ButtonPanel(controller: controller)
+                        if let knob = controller.knob {
+                            KnobView(controller: controller, label: knob.label)
+                        }
+                    }
+                    .frame(maxWidth: 320)
+                    TouchSurface(controller: controller)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                }
+                .padding()
+            }
+        }
+        .safeAreaInset(edge: .top) {
+            StatusBar(state: connection.state, host: $host, port: $port, token: $token) {
+                connection.connect(host: host, port: port, token: token)
+            }
+        }
+        .onAppear {
+            let controller = Controller { line in
+                Task { @MainActor in connection.send(line) }
+            }
+            connection.onOpen = { controller.connected() }
+            self.controller = controller
+            if !token.isEmpty { connection.connect(host: host, port: port, token: token) }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // 裏に回ったら押しっぱなしのキーを全部離す
+            if phase != .active { controller?.releaseAll() }
+        }
+    }
+}
+
+/// ボタン群。押している間を取りたいので Button ではなくジェスチャーで作る。
+private struct ButtonPanel: View {
+    let controller: Controller
+
+    var body: some View {
+        let buttons = controller.buttons
+        GlassEffectContainer(spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                ForEach(Array(buttons.enumerated()), id: \.offset) { index, spec in
+                    KeyButton(label: spec.label, isHold: spec.mode == .hold) { pressed in
+                        if pressed {
+                            controller.buttonDown(index: Int32(index))
+                        } else {
+                            controller.buttonUp(index: Int32(index))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct KeyButton: View {
+    let label: String
+    let isHold: Bool
+    let onChange: (Bool) -> Void
+    @State private var pressed = false
+
+    var body: some View {
+        Text(label)
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 72)
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
+            .scaleEffect(pressed ? 0.96 : 1)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        if !pressed {
+                            pressed = true
+                            onChange(true)
+                        }
+                    }
+                    .onEnded { _ in
+                        pressed = false
+                        onChange(false)
+                    }
+            )
+    }
+}
+
+/// つまみ。回した角度の計算とキーへの変換は Kotlin の Controller に任せる。
+private struct KnobView: View {
+    let controller: Controller
+    let label: String
+    @State private var angle: Double = 0
+    @State private var touching = false
+
+    private let size: CGFloat = 180
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                Circle()
+                    .fill(.clear)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                Capsule()
+                    .fill(.primary)
+                    .frame(width: 6, height: size * 0.13)
+                    .offset(y: -size * 0.28)
+                    .rotationEffect(.degrees(angle))
+            }
+            .frame(width: size, height: size)
+            .contentShape(Circle())
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                    .onChanged { value in
+                        // 中心からの相対位置にして Controller に渡す
+                        let x = Float(value.location.x - size / 2)
+                        let y = Float(value.location.y - size / 2)
+                        if !touching {
+                            touching = true
+                            controller.knobBegin(x: x, y: y)
+                        } else {
+                            controller.knobMove(x: x, y: y)
+                            angle = Double(controller.knobAngleDeg)
+                        }
+                    }
+                    .onEnded { _ in
+                        touching = false
+                        controller.knobEnd()
+                    }
+            )
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct StatusBar: View {
+    let state: Connection.State
+    @Binding var host: String
+    @Binding var port: Int
+    @Binding var token: String
+    let onConnect: () -> Void
+
+    var body: some View {
+        HStack {
+            Circle()
+                .fill(state == .open ? .green : (state == .closed ? .red : .gray))
+                .frame(width: 10, height: 10)
+            TextField("PC の IP", text: $host)
+                .frame(width: 160)
+            TextField("ポート", value: $port, format: .number.grouping(.never))
+                .frame(width: 70)
+            SecureField("トークン", text: $token)
+                .frame(width: 200)
+            Button("接続", action: onConnect)
+                .buttonStyle(.glass)
+            Spacer()
+        }
+        .textFieldStyle(.roundedBorder)
+        .padding(.horizontal)
+    }
+}

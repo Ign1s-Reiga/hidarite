@@ -1,0 +1,224 @@
+package net.reiga7953.hidarite.web
+
+import kotlinx.browser.document
+import kotlinx.browser.window
+import net.reiga7953.hidarite.Controller
+import net.reiga7953.hidarite.layout.ButtonMode
+import org.w3c.dom.HTMLElement
+import org.w3c.dom.WebSocket
+import org.w3c.dom.events.Event
+import org.w3c.dom.pointerevents.PointerEvent
+import kotlin.js.Date
+
+external fun encodeURIComponent(value: String): String
+
+fun main() {
+    val status = document.getElementById("status") as HTMLElement
+    val connection = Connection(wsUrl(readQuery("t"))) { state ->
+        status.setAttribute("data-state", state.name.lowercase())
+        status.textContent = when (state) {
+            Connection.State.CONNECTING -> "接続中…"
+            Connection.State.OPEN -> "接続済み（${window.location.host}）"
+            Connection.State.CLOSED -> "切断されました。再接続します…"
+        }
+    }
+    val controller = Controller { line -> connection.send(line) }
+    connection.onOpen = { controller.connected() }
+
+    setUpButtons(controller)
+    setUpKnob(controller)
+    setUpSurface(controller)
+    blockSafariGestures()
+
+    // 裏に回ったときに押しっぱなしのキーが残らないようにする
+    document.addEventListener("visibilitychange", {
+        if (document.asDynamic().hidden == true) controller.releaseAll()
+    })
+
+    connection.connect()
+}
+
+private fun setUpButtons(controller: Controller) {
+    val container = document.getElementById("buttons") as HTMLElement
+    controller.buttons.forEachIndexed { index, spec ->
+        val el = document.createElement("div") as HTMLElement
+        el.className = "key"
+        el.textContent = spec.label
+        el.setAttribute("data-mode", if (spec.mode == ButtonMode.HOLD) "hold" else "tap")
+
+        el.addEventListener("pointerdown", { e ->
+            e.preventDefault()
+            capturePointer(el, e.unsafeCast<PointerEvent>().pointerId)
+            el.classList.add("pressed")
+            controller.buttonDown(index)
+        })
+        val release = { _: Event ->
+            el.classList.remove("pressed")
+            controller.buttonUp(index)
+        }
+        el.addEventListener("pointerup", release)
+        el.addEventListener("pointercancel", release)
+
+        container.appendChild(el)
+    }
+}
+
+private fun setUpKnob(controller: Controller) {
+    val area = document.getElementById("knob-area") as HTMLElement
+    val binding = controller.knob
+    if (binding == null) {
+        area.style.display = "none"
+        return
+    }
+    (document.getElementById("knob-label") as HTMLElement).textContent = binding.label
+
+    val knob = document.getElementById("knob") as HTMLElement
+    val face = document.getElementById("knob-face") as HTMLElement
+    var activePointer: Int? = null
+
+    // つまみの中心からの相対位置
+    fun relative(pe: PointerEvent): Pair<Float, Float> {
+        val rect = knob.getBoundingClientRect()
+        val cx = rect.left + rect.width / 2
+        val cy = rect.top + rect.height / 2
+        return Pair((pe.clientX - cx).toFloat(), (pe.clientY - cy).toFloat())
+    }
+
+    fun redraw() {
+        face.style.transform = "rotate(${controller.knobAngleDeg}deg)"
+    }
+
+    knob.addEventListener("pointerdown", { e ->
+        val pe = e.unsafeCast<PointerEvent>()
+        e.preventDefault()
+        if (activePointer != null) return@addEventListener
+        activePointer = pe.pointerId
+        capturePointer(knob, pe.pointerId)
+        knob.classList.add("active")
+        val (x, y) = relative(pe)
+        controller.knobBegin(x, y)
+    })
+    knob.addEventListener("pointermove", { e ->
+        val pe = e.unsafeCast<PointerEvent>()
+        if (pe.pointerId != activePointer) return@addEventListener
+        e.preventDefault()
+        val (x, y) = relative(pe)
+        controller.knobMove(x, y)
+        redraw()
+    })
+    val release = { e: Event ->
+        val pe = e.unsafeCast<PointerEvent>()
+        if (pe.pointerId == activePointer) {
+            activePointer = null
+            knob.classList.remove("active")
+            controller.knobEnd()
+        }
+    }
+    knob.addEventListener("pointerup", release)
+    knob.addEventListener("pointercancel", release)
+}
+
+private fun setUpSurface(controller: Controller) {
+    val surface = document.getElementById("surface") as HTMLElement
+    val dots = mutableMapOf<Int, HTMLElement>()
+
+    fun placeDot(id: Int, pe: PointerEvent) {
+        val rect = surface.getBoundingClientRect()
+        val dot = dots.getOrPut(id) {
+            (document.createElement("div") as HTMLElement).also {
+                it.className = "touch-dot"
+                surface.appendChild(it)
+            }
+        }
+        dot.style.left = "${pe.clientX - rect.left}px"
+        dot.style.top = "${pe.clientY - rect.top}px"
+    }
+
+    fun removeDot(id: Int) {
+        dots.remove(id)?.let { surface.removeChild(it) }
+    }
+
+    surface.addEventListener("pointerdown", { e ->
+        val pe = e.unsafeCast<PointerEvent>()
+        e.preventDefault()
+        capturePointer(surface, pe.pointerId)
+        controller.pointerDown(pe.pointerId.toLong(), pe.clientX.toFloat(), pe.clientY.toFloat(), now())
+        placeDot(pe.pointerId, pe)
+    })
+    surface.addEventListener("pointermove", { e ->
+        val pe = e.unsafeCast<PointerEvent>()
+        if (pe.pointerId !in dots) return@addEventListener
+        e.preventDefault()
+        controller.pointerMove(pe.pointerId.toLong(), pe.clientX.toFloat(), pe.clientY.toFloat(), now())
+        placeDot(pe.pointerId, pe)
+    })
+    surface.addEventListener("pointerup", { e ->
+        val pe = e.unsafeCast<PointerEvent>()
+        controller.pointerUp(pe.pointerId.toLong(), now())
+        removeDot(pe.pointerId)
+    })
+    surface.addEventListener("pointercancel", { e ->
+        val pe = e.unsafeCast<PointerEvent>()
+        controller.pointerCancel(pe.pointerId.toLong())
+        removeDot(pe.pointerId)
+    })
+}
+
+/** CSS の touch-action だけでは止まらない Safari 独自のピンチ・ダブルタップズームを止める。 */
+private fun blockSafariGestures() {
+    val options: dynamic = js("({ passive: false })")
+    for (type in listOf("gesturestart", "gesturechange", "gestureend", "dblclick")) {
+        document.addEventListener(type, { e -> e.preventDefault() }, options)
+    }
+    document.addEventListener("touchmove", { e -> e.preventDefault() }, options)
+}
+
+private fun capturePointer(el: HTMLElement, pointerId: Int) {
+    try {
+        el.asDynamic().setPointerCapture(pointerId)
+    } catch (e: Throwable) {
+        // 古いブラウザでは使えないが、無くても動くので無視する
+    }
+}
+
+private fun now(): Long = Date.now().toLong()
+
+private fun readQuery(name: String): String {
+    val params: dynamic = js("new URLSearchParams(window.location.search)")
+    return (params.get(name) as String?) ?: ""
+}
+
+private fun wsUrl(token: String): String {
+    val scheme = if (window.location.protocol == "https:") "wss" else "ws"
+    return "$scheme://${window.location.host}/ws?t=${encodeURIComponent(token)}"
+}
+
+/** 切れたら 1 秒ごとに再接続する WebSocket。 */
+private class Connection(
+    private val url: String,
+    private val onState: (State) -> Unit,
+) {
+    enum class State { CONNECTING, OPEN, CLOSED }
+
+    var onOpen: () -> Unit = {}
+    private var socket: WebSocket? = null
+
+    fun connect() {
+        onState(State.CONNECTING)
+        val ws = WebSocket(url)
+        ws.onopen = {
+            onState(State.OPEN)
+            onOpen()
+        }
+        ws.onclose = {
+            onState(State.CLOSED)
+            window.setTimeout({ connect() }, 1000)
+        }
+        socket = ws
+    }
+
+    fun send(line: String) {
+        val ws = socket ?: return
+        if (ws.readyState == WebSocket.OPEN) ws.send(line)
+    }
+}

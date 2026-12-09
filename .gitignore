@@ -1,0 +1,14 @@
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+local.properties
+
+# 受信アプリの設定（接続用トークンを含む）
+hidarite.properties
+
+# Xcode
+iosApp/**/xcuserdata/
+iosApp/**/DerivedData/
+*.xcworkspace/xcuserdata/
