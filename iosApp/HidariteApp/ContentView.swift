@@ -8,6 +8,9 @@ struct ContentView: View {
     @AppStorage("host") private var host = "192.168.0.10"
     @AppStorage("port") private var port = 7953
     @AppStorage("token") private var token = ""
+    /// 2 本指を何度回すごとに 1 回回転させるか（ClientSettings.rotateStepDeg）。UserDefaults に保存する
+    @AppStorage("rotateStepDeg") private var rotateStepDeg: Double = 15
+    @State private var showSettings = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -31,17 +34,29 @@ struct ContentView: View {
             }
         }
         .safeAreaInset(edge: .top) {
-            StatusBar(state: connection.state, host: $host, port: $port, token: $token) {
-                connection.connect(host: host, port: port, token: token)
-            }
+            StatusBar(
+                state: connection.state,
+                host: $host,
+                port: $port,
+                token: $token,
+                onConnect: { connection.connect(host: host, port: port, token: token) },
+                onOpenSettings: { showSettings = true }
+            )
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsView(rotateStepDeg: $rotateStepDeg)
         }
         .onAppear {
             let controller = Controller { line in
                 Task { @MainActor in connection.send(line) }
             }
+            controller.settings = ClientSettings(rotateStepDeg: Float(rotateStepDeg))
             connection.onOpen = { controller.connected() }
             self.controller = controller
             if !token.isEmpty { connection.connect(host: host, port: port, token: token) }
+        }
+        .onChange(of: rotateStepDeg) { _, value in
+            controller?.settings = ClientSettings(rotateStepDeg: Float(value))
         }
         .onChange(of: scenePhase) { _, phase in
             // 裏に回ったら押しっぱなしのキーを全部離す
@@ -155,6 +170,7 @@ private struct StatusBar: View {
     @Binding var port: Int
     @Binding var token: String
     let onConnect: () -> Void
+    let onOpenSettings: () -> Void
 
     var body: some View {
         HStack {
@@ -170,8 +186,42 @@ private struct StatusBar: View {
             Button("接続", action: onConnect)
                 .buttonStyle(.glass)
             Spacer()
+            Button("設定", systemImage: "gearshape", action: onOpenSettings)
+                .buttonStyle(.glass)
         }
         .textFieldStyle(.roundedBorder)
         .padding(.horizontal)
+    }
+}
+
+/// 設定画面。値は呼び出し側の @AppStorage（UserDefaults）に保存される。
+private struct SettingsView: View {
+    @Binding var rotateStepDeg: Double
+    @Environment(\.dismiss) private var dismiss
+
+    private let range = Double(ClientSettings.companion.MIN_ROTATE_STEP_DEG)...Double(ClientSettings.companion.MAX_ROTATE_STEP_DEG)
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("回転の刻み", value: "\(Int(rotateStepDeg))°")
+                    Slider(value: $rotateStepDeg, in: range, step: 1)
+                } footer: {
+                    Text("2 本指をこの角度だけ回すごとに、キャンバスを 1 回回転させます。小さいほど少し回しただけで回ります。")
+                }
+                Section {
+                    Button("初期値に戻す") {
+                        rotateStepDeg = Double(ClientSettings.companion.DEFAULT_ROTATE_STEP_DEG)
+                    }
+                }
+            }
+            .navigationTitle("設定")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("閉じる") { dismiss() }
+                }
+            }
+        }
     }
 }
