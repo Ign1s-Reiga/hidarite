@@ -26,8 +26,8 @@ Windows の受信アプリ（receiver）── SendInput ──▶ 描画ソフ�
 
 ## 必要なもの
 
-- WSL2 側: JDK 17 以上（Gradle を動かす用）
-- Windows 側: JDK 17 以上（受信アプリを動かす用）
+- WSL2 側: JDK 24 以上（Gradle を動かす用）
+- Windows 側: JDK 24 以上（受信アプリを動かす用）
 - iPad と PC が同じネットワークにいること
 
 ## 使い方
