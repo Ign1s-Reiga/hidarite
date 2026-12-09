@@ -35,9 +35,15 @@ data class ReceiverConfig(
     val profile: Profile,
     /** 起動したら、接続用の QR コードのページをこの PC のブラウザで開く。 */
     val openQrOnStart: Boolean = true,
+    /**
+     * 入力を送るアプリ。前面のウィンドウの実行ファイル名に、このどれかが含まれるときだけ送る（大文字小文字は区別しない）。
+     * 空ならどのアプリにも送る。
+     */
+    val targetApps: List<String> = DEFAULT_TARGET_APPS,
 ) {
     companion object {
         const val DEFAULT_PORT = 7953
+        val DEFAULT_TARGET_APPS = listOf("clipstudiopaint", "ibispaint")
         private const val DEFAULT_FILE = "hidarite.properties"
 
         /**
@@ -74,6 +80,9 @@ data class ReceiverConfig(
                 token = token,
                 profile = profile,
                 openQrOnStart = str("qr.open", "true").toBoolean(),
+                // 空文字（target.apps=）なら全アプリに送る。キー自体が無ければ既定のアプリだけ
+                targetApps = props.getProperty("target.apps")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+                    ?: DEFAULT_TARGET_APPS,
             )
         }
 
@@ -104,6 +113,10 @@ data class ReceiverConfig(
             |# iPad から接続するときに URL に付ける合言葉。漏れたら消して再起動すると作り直される
             |token={TOKEN}
             |port=$DEFAULT_PORT
+            |
+            |# 入力を送るアプリ（カンマ区切り）。前面のウィンドウの実行ファイル名にこのどれかが含まれるときだけ送る
+            |# 別の画面の入力欄などに文字が入らないようにするため。空にするとどのアプリにも送る
+            |target.apps=clipstudiopaint,ibispaint
             |
             |# 2 本指の拡大縮小: ctrl_wheel（Ctrl+ホイール）か keys（下の zoom.in / zoom.out を送る）
             |zoom.mode=ctrl_wheel

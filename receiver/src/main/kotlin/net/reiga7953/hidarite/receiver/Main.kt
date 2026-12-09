@@ -1,7 +1,9 @@
 package net.reiga7953.hidarite.receiver
 
+import net.reiga7953.hidarite.receiver.input.AppFilter
 import net.reiga7953.hidarite.receiver.input.InputSink
 import net.reiga7953.hidarite.receiver.input.LoggingInputSink
+import net.reiga7953.hidarite.receiver.input.Win32AppProbe
 import net.reiga7953.hidarite.receiver.input.Win32InputSink
 import java.awt.Desktop
 import java.net.URI
@@ -11,7 +13,13 @@ import java.time.format.DateTimeFormatter
 fun main(args: Array<String>) {
     val config = ReceiverConfig.load(args)
     val sink: InputSink = if (isWindows()) {
-        Win32InputSink(::log)
+        val filter = AppFilter(config.targetApps)
+        if (filter.targets.isEmpty()) {
+            log("入力を送るアプリが指定されていないので、前面のどのウィンドウにも送ります")
+        } else {
+            log("入力を送るアプリ: ${filter.targets.joinToString()}（前面のウィンドウがこれ以外なら送りません）")
+        }
+        Win32InputSink(::log, filter, Win32AppProbe())
     } else {
         log("Windows 以外なので、キー入力は送らずにログに出すだけにします")
         LoggingInputSink(::log)

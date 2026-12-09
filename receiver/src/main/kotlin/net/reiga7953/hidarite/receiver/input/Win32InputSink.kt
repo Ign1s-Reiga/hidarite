@@ -10,15 +10,30 @@ import net.reiga7953.hidarite.receiver.KeyChord
 /**
  * SendInput でキーとホイールを送る。
  *
+ * SendInput は「今入力を受け取るウィンドウ」に届くので、描画ソフト以外（別の画面のチャット欄など）に
+ * 文字が入ってしまわないよう、届く先のアプリが [filter] に合うときだけ送る。
+ * キーは前面のウィンドウ、ホイールはマウスカーソルの下のウィンドウに届くので、それぞれで確かめる。
+ * キーを離す入力だけは、押しっぱなしにならないよう常に送る。
+ *
  * 注意: 管理者権限で動いているアプリには、管理者でない受信アプリから入力を送れない（UIPI）。
  * 描画ソフトを管理者で起動しているなら、受信アプリも管理者で起動すること。
  */
-class Win32InputSink(private val log: (String) -> Unit) : InputSink {
-    override fun keyDown(vk: Int) = sendKey(vk, up = false)
+class Win32InputSink(
+    private val log: (String) -> Unit,
+    private val filter: AppFilter,
+    private val probe: AppProbe,
+) : InputSink {
+    private var lastBlockedApp: String? = null
+
+    override fun keyDown(vk: Int) {
+        if (!allowed(probe.foregroundApp())) return
+        sendKey(vk, up = false)
+    }
 
     override fun keyUp(vk: Int) = sendKey(vk, up = true)
 
     override fun wheel(delta: Int, horizontal: Boolean) {
+        if (!allowed(probe.appUnderCursor())) return
         val input = newInput()
         input.type = WinDef.DWORD(INPUT_MOUSE)
         input.input.setType("mi")
@@ -46,6 +61,20 @@ class Win32InputSink(private val log: (String) -> Unit) : InputSink {
         input.input.ki.time = WinDef.DWORD(0)
         input.input.ki.dwExtraInfo = BaseTSD.ULONG_PTR(0)
         dispatch(input)
+    }
+
+    private fun allowed(app: String?): Boolean {
+        if (filter.allows(app)) {
+            lastBlockedApp = null
+            return true
+        }
+        // 同じアプリに対しては 1 回だけ知らせる
+        val name = app ?: "（不明）"
+        if (name != lastBlockedApp) {
+            lastBlockedApp = name
+            log("$name は入力を送る対象ではないので送りませんでした（対象: ${filter.targets.joinToString()}）")
+        }
+        return false
     }
 
     private fun newInput(): WinUser.INPUT = WinUser.INPUT()
