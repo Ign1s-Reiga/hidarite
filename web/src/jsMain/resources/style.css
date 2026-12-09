@@ -99,6 +99,8 @@ main {
   background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06) 70%);
   position: relative;
   pointer-events: none;
+  /* 回転を GPU のレイヤーで描かせる */
+  will-change: transform;
 }
 
 #knob.active #knob-face {

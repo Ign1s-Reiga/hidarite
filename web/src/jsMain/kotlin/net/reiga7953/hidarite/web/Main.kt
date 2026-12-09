@@ -76,16 +76,24 @@ private fun setUpKnob(controller: Controller) {
     val face = document.getElementById("knob-face") as HTMLElement
     var activePointer: Int? = null
 
-    // つまみの中心からの相対位置
-    fun relative(pe: PointerEvent): Pair<Float, Float> {
-        val rect = knob.getBoundingClientRect()
-        val cx = rect.left + rect.width / 2
-        val cy = rect.top + rect.height / 2
-        return Pair((pe.clientX - cx).toFloat(), (pe.clientY - cy).toFloat())
+    // つまみの中心。触れたときに 1 回だけ測る。
+    // 動かすたびに測ると、直前に書き換えた回転のせいで毎回レイアウトの計算し直しが起きて重くなる
+    var centerX = 0.0
+    var centerY = 0.0
+
+    fun feed(pe: PointerEvent) {
+        controller.knobMove((pe.clientX - centerX).toFloat(), (pe.clientY - centerY).toFloat())
     }
 
-    fun redraw() {
-        face.style.transform = "rotate(${controller.knobAngleDeg}deg)"
+    // 見た目の更新は 1 フレームに 1 回にまとめる
+    var frameRequested = false
+    fun scheduleRedraw() {
+        if (frameRequested) return
+        frameRequested = true
+        window.requestAnimationFrame {
+            frameRequested = false
+            face.style.transform = "rotate(${controller.knobAngleDeg}deg)"
+        }
     }
 
     knob.addEventListener("pointerdown", { e ->
@@ -95,16 +103,24 @@ private fun setUpKnob(controller: Controller) {
         activePointer = pe.pointerId
         capturePointer(knob, pe.pointerId)
         knob.classList.add("active")
-        val (x, y) = relative(pe)
-        controller.knobBegin(x, y)
+        val rect = knob.getBoundingClientRect()
+        centerX = rect.left + rect.width / 2
+        centerY = rect.top + rect.height / 2
+        controller.knobBegin((pe.clientX - centerX).toFloat(), (pe.clientY - centerY).toFloat())
     })
     knob.addEventListener("pointermove", { e ->
         val pe = e.unsafeCast<PointerEvent>()
         if (pe.pointerId != activePointer) return@addEventListener
         e.preventDefault()
-        val (x, y) = relative(pe)
-        controller.knobMove(x, y)
-        redraw()
+        // ブラウザが 1 回にまとめた途中の動きも拾って、角度の取りこぼしを減らす
+        val coalesced = pe.asDynamic().getCoalescedEvents
+        if (jsTypeOf(coalesced) == "function") {
+            val events = pe.asDynamic().getCoalescedEvents().unsafeCast<Array<PointerEvent>>()
+            if (events.isEmpty()) feed(pe) else events.forEach { feed(it) }
+        } else {
+            feed(pe)
+        }
+        scheduleRedraw()
     })
     val release = { e: Event ->
         val pe = e.unsafeCast<PointerEvent>()

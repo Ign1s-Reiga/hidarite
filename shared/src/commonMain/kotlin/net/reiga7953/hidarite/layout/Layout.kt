@@ -68,7 +68,8 @@ object Layouts {
         drag = null,
         knob = KnobBinding(
             label = "ブラシサイズ",
-            stepDeg = 15f,
+            // 細かめにして、回し始めの反応を早くする
+            stepDeg = 10f,
             positive = "]",
             negative = "[",
         ),
