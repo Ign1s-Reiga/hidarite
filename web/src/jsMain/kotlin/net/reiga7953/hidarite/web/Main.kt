@@ -2,9 +2,12 @@ package net.reiga7953.hidarite.web
 
 import kotlinx.browser.document
 import kotlinx.browser.window
+import net.reiga7953.hidarite.ClientSettings
 import net.reiga7953.hidarite.Controller
 import net.reiga7953.hidarite.layout.ButtonMode
+import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.WebSocket
 import org.w3c.dom.events.Event
 import org.w3c.dom.pointerevents.PointerEvent
@@ -28,6 +31,7 @@ fun main() {
     setUpButtons(controller)
     setUpKnob(controller)
     setUpSurface(controller)
+    setUpSettings(controller)
     blockSafariGestures()
 
     // 裏に回ったときに押しっぱなしのキーが残らないようにする
@@ -180,13 +184,81 @@ private fun setUpSurface(controller: Controller) {
     })
 }
 
+private const val ROTATE_STEP_KEY = "hidarite.rotateStepDeg"
+
+/** 設定画面。値は localStorage に保存して、次に開いたときにも使う。 */
+private fun setUpSettings(controller: Controller) {
+    val overlay = document.getElementById("settings") as HTMLElement
+    val slider = document.getElementById("rotate-step") as HTMLInputElement
+    val valueLabel = document.getElementById("rotate-step-value") as HTMLElement
+
+    slider.min = ClientSettings.MIN_ROTATE_STEP_DEG.toInt().toString()
+    slider.max = ClientSettings.MAX_ROTATE_STEP_DEG.toInt().toString()
+    slider.step = "1"
+
+    fun apply(rotateStepDeg: Float, save: Boolean) {
+        controller.settings = ClientSettings(rotateStepDeg = rotateStepDeg)
+        // 範囲外の値は Controller 側で丸められるので、丸めたあとの値を表示・保存する
+        val actual = controller.settings.rotateStepDeg.toInt()
+        slider.value = actual.toString()
+        valueLabel.textContent = "$actual°"
+        if (save) storageSet(ROTATE_STEP_KEY, actual.toString())
+    }
+
+    apply(storageGet(ROTATE_STEP_KEY)?.toFloatOrNull() ?: ClientSettings.DEFAULT_ROTATE_STEP_DEG, save = false)
+
+    slider.addEventListener("input", { apply(slider.value.toFloat(), save = true) })
+    document.getElementById("rotate-step-down")?.addEventListener("click", {
+        apply(controller.settings.rotateStepDeg - 1f, save = true)
+    })
+    document.getElementById("rotate-step-up")?.addEventListener("click", {
+        apply(controller.settings.rotateStepDeg + 1f, save = true)
+    })
+    document.getElementById("settings-reset")?.addEventListener("click", {
+        storageRemove(ROTATE_STEP_KEY)
+        apply(ClientSettings.DEFAULT_ROTATE_STEP_DEG, save = false)
+    })
+
+    document.getElementById("settings-open")?.addEventListener("click", { overlay.hidden = false })
+    document.getElementById("settings-close")?.addEventListener("click", { overlay.hidden = true })
+    // 背景（シートの外）を押しても閉じる
+    overlay.addEventListener("click", { e -> if (e.target == overlay) overlay.hidden = true })
+}
+
+// localStorage は使えない場面（プライベートブラウズの制限など）で例外を投げることがあるので、失敗しても止めない
+private fun storageGet(key: String): String? = try {
+    window.localStorage.getItem(key)
+} catch (e: Throwable) {
+    null
+}
+
+private fun storageSet(key: String, value: String) {
+    try {
+        window.localStorage.setItem(key, value)
+    } catch (e: Throwable) {
+        // 保存できなくても、今回の設定は効いている
+    }
+}
+
+private fun storageRemove(key: String) {
+    try {
+        window.localStorage.removeItem(key)
+    } catch (e: Throwable) {
+        // 無視してよい
+    }
+}
+
 /** CSS の touch-action だけでは止まらない Safari 独自のピンチ・ダブルタップズームを止める。 */
 private fun blockSafariGestures() {
     val options: dynamic = js("({ passive: false })")
     for (type in listOf("gesturestart", "gesturechange", "gestureend", "dblclick")) {
         document.addEventListener(type, { e -> e.preventDefault() }, options)
     }
-    document.addEventListener("touchmove", { e -> e.preventDefault() }, options)
+    document.addEventListener("touchmove", { e ->
+        // 設定画面のスライダーは指で動かせるようにする
+        val insideSettings = (e.target as? Element)?.closest("#settings") != null
+        if (!insideSettings) e.preventDefault()
+    }, options)
 }
 
 private fun capturePointer(el: HTMLElement, pointerId: Int) {

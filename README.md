@@ -105,6 +105,7 @@ WSL2 は既定では NAT なので iPad からは届きませんが、Windows �
 | ボタン | `shared/.../layout/Layout.kt` の `Layouts.standard` | 同じ |
 
 回転は、指を一定の角度（既定は 15 度）回すごとに 1 回分を送ります。この角度は受信アプリではなく iPad 側（共有モジュールの `ClientSettings`）で決めています。
+Web 版では右上の「設定」から変えられ、値は iPad の Safari（localStorage）に保存されます。
 
 2 本指のジェスチャーの送り方は、前面にあるアプリに合わせて自動で切り替わります。
 変えたいときは `hidarite.properties` に「アプリ名.」を頭に付けて書きます（例: `ibispaint.rotate.invert=true` で ibisPaint の回転の向きを逆にする）。

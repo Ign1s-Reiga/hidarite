@@ -11,7 +11,10 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header id="status" data-state="connecting">接続中…</header>
+  <header id="bar">
+    <span id="status" data-state="connecting">接続中…</span>
+    <button id="settings-open" type="button" aria-label="設定">設定</button>
+  </header>
   <main>
     <aside id="controls">
       <section id="buttons"></section>
@@ -28,6 +31,32 @@
       <p class="hint">2本指: 拡大縮小・回転 ／ 2本指タップ: 取り消し ／ 3本指タップ: やり直し</p>
     </section>
   </main>
+
+  <div id="settings" hidden>
+    <div class="sheet" role="dialog" aria-labelledby="settings-title">
+      <h2 id="settings-title">設定</h2>
+
+      <div class="field">
+        <div class="field-head">
+          <span>回転の刻み</span>
+          <output id="rotate-step-value"></output>
+        </div>
+        <div class="field-input">
+          <button type="button" class="step" id="rotate-step-down" aria-label="小さくする">−</button>
+          <input type="range" id="rotate-step">
+          <button type="button" class="step" id="rotate-step-up" aria-label="大きくする">＋</button>
+        </div>
+        <p class="note">2 本指をこの角度だけ回すごとに、キャンバスを 1 回回転させます。小さいほど少し回しただけで回ります。</p>
+      </div>
+
+      <p class="note">設定はこの iPad の Safari に保存されます。</p>
+      <div class="actions">
+        <button type="button" id="settings-reset">初期値に戻す</button>
+        <button type="button" id="settings-close" class="primary">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <script src="hidarite.js"></script>
 </body>
 </html>
