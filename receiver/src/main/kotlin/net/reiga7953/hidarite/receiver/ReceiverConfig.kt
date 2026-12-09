@@ -33,6 +33,8 @@ data class ReceiverConfig(
     val port: Int,
     val token: String,
     val profile: Profile,
+    /** 起動したら、接続用の QR コードのページをこの PC のブラウザで開く。 */
+    val openQrOnStart: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_PORT = 7953
@@ -71,6 +73,7 @@ data class ReceiverConfig(
                 port = str("port", "").toIntOrNull() ?: DEFAULT_PORT,
                 token = token,
                 profile = profile,
+                openQrOnStart = str("qr.open", "true").toBoolean(),
             )
         }
 
@@ -117,6 +120,9 @@ data class ReceiverConfig(
             |pan.mode=none
             |pan.stepPx=40
             |pan.invert=false
+            |
+            |# 起動したら、接続用の QR コードのページ（http://localhost:ポート/qr）をこの PC のブラウザで開く
+            |qr.open=true
             |""".trimMargin()
     }
 }

@@ -14,6 +14,7 @@ dependencies {
     implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.websockets)
     implementation(libs.jna.platform)
+    implementation(libs.qrcodegen)
     testImplementation(kotlin("test"))
 }
 

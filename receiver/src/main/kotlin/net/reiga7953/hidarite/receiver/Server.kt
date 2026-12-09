@@ -1,9 +1,14 @@
 package net.reiga7953.hidarite.receiver
 
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ServerReady
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.netty.Netty
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
@@ -13,14 +18,20 @@ import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import net.reiga7953.hidarite.protocol.Message
 import net.reiga7953.hidarite.receiver.input.InputSink
+import java.net.InetAddress
 
 /**
  * Web 版を配信し、/ws で iPad からのメッセージを受ける。
  * キー入力を流せる口なので、URL のトークンが一致しない接続は切る。
+ *
+ * /qr は接続用の QR コードのページ。トークンが見えてしまうので、この PC からのアクセスにだけ答える。
+ *
+ * @param onReady 待ち受けを始めたときに呼ばれる
  */
-fun runServer(config: ReceiverConfig, sink: InputSink) {
+fun runServer(config: ReceiverConfig, sink: InputSink, onReady: () -> Unit = {}) {
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
         install(WebSockets)
+        monitor.subscribe(ServerReady) { onReady() }
         routing {
             webSocket("/ws") {
                 if (call.request.queryParameters["t"] != config.token) {
@@ -45,7 +56,22 @@ fun runServer(config: ReceiverConfig, sink: InputSink) {
                     log("iPad が切断しました")
                 }
             }
+            get("/qr") {
+                if (!isLoopback(call.request.local.remoteAddress)) {
+                    call.respondText(
+                        "このページは受信アプリを動かしている PC からだけ開けます",
+                        ContentType.Text.Plain.withParameter("charset", "utf-8"),
+                        HttpStatusCode.Forbidden,
+                    )
+                    return@get
+                }
+                val urls = ConnectionUrls.list(config.port, config.token)
+                call.respondText(QrPage.html(urls), ContentType.Text.Html.withParameter("charset", "utf-8"))
+            }
             staticResources("/", "web")
         }
     }.start(wait = true)
 }
+
+private fun isLoopback(address: String): Boolean =
+    runCatching { InetAddress.getByName(address).isLoopbackAddress }.getOrDefault(false)

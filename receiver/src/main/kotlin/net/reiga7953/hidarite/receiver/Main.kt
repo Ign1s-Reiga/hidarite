@@ -3,8 +3,8 @@ package net.reiga7953.hidarite.receiver
 import net.reiga7953.hidarite.receiver.input.InputSink
 import net.reiga7953.hidarite.receiver.input.LoggingInputSink
 import net.reiga7953.hidarite.receiver.input.Win32InputSink
-import java.net.Inet4Address
-import java.net.NetworkInterface
+import java.awt.Desktop
+import java.net.URI
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -17,7 +17,11 @@ fun main(args: Array<String>) {
         LoggingInputSink(::log)
     }
     printBanner(config)
-    runServer(config, sink)
+    val qrPage = "http://localhost:${config.port}/qr"
+    runServer(config, sink) {
+        log("接続用の QR コード: $qrPage")
+        if (config.openQrOnStart) openInBrowser(qrPage)
+    }
 }
 
 private fun isWindows(): Boolean = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
@@ -26,21 +30,27 @@ private fun printBanner(config: ReceiverConfig) {
     println()
     println("hidarite 受信アプリ（ポート ${config.port}）")
     println("iPad の Safari で、同じネットワークにある次のどれかを開いてください:")
-    val addresses = NetworkInterface.getNetworkInterfaces().toList()
-        .filter { it.isUp && !it.isLoopback && !it.isVirtual }
-        .flatMap { ni ->
-            ni.inetAddresses.toList()
-                .filterIsInstance<Inet4Address>()
-                .map { ni.displayName to it.hostAddress }
-        }
-    if (addresses.isEmpty()) {
+    val urls = ConnectionUrls.list(config.port, config.token)
+    if (urls.isEmpty()) {
         println("  （ネットワークが見つかりません）")
     }
-    for ((name, ip) in addresses) {
-        println("  http://$ip:${config.port}/?t=${config.token}    [$name]")
+    for (u in urls) {
+        println("  ${u.url}    [${u.interfaceName}]")
     }
-    println("同じ PC のブラウザで試すなら: http://localhost:${config.port}/?t=${config.token}")
+    println("同じ PC のブラウザで試すなら: ${ConnectionUrls.url("localhost", config.port, config.token)}")
     println()
+}
+
+private fun openInBrowser(url: String) {
+    try {
+        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+            Desktop.getDesktop().browse(URI(url))
+        } else {
+            log("ブラウザを自動で開けませんでした。上の URL を PC のブラウザで開いてください")
+        }
+    } catch (e: Exception) {
+        log("ブラウザを開けませんでした: ${e.message}")
+    }
 }
 
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss")
