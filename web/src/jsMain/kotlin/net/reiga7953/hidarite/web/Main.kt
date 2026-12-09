@@ -12,6 +12,7 @@ import org.w3c.dom.WebSocket
 import org.w3c.dom.events.Event
 import org.w3c.dom.pointerevents.PointerEvent
 import kotlin.js.Date
+import kotlin.math.round
 
 external fun encodeURIComponent(value: String): String
 
@@ -185,38 +186,70 @@ private fun setUpSurface(controller: Controller) {
 }
 
 private const val ROTATE_STEP_KEY = "hidarite.rotateStepDeg"
+private const val PAN_SPEED_KEY = "hidarite.panSpeed"
 
 /** 設定画面。値は localStorage に保存して、次に開いたときにも使う。 */
 private fun setUpSettings(controller: Controller) {
     val overlay = document.getElementById("settings") as HTMLElement
-    val slider = document.getElementById("rotate-step") as HTMLInputElement
-    val valueLabel = document.getElementById("rotate-step-value") as HTMLElement
+    val rotateSlider = document.getElementById("rotate-step") as HTMLInputElement
+    val rotateLabel = document.getElementById("rotate-step-value") as HTMLElement
+    val panSlider = document.getElementById("pan-speed") as HTMLInputElement
+    val panLabel = document.getElementById("pan-speed-value") as HTMLElement
 
-    slider.min = ClientSettings.MIN_ROTATE_STEP_DEG.toInt().toString()
-    slider.max = ClientSettings.MAX_ROTATE_STEP_DEG.toInt().toString()
-    slider.step = "1"
+    rotateSlider.min = ClientSettings.MIN_ROTATE_STEP_DEG.toInt().toString()
+    rotateSlider.max = ClientSettings.MAX_ROTATE_STEP_DEG.toInt().toString()
+    rotateSlider.step = "1"
+    panSlider.min = ClientSettings.MIN_PAN_SPEED.toString()
+    panSlider.max = ClientSettings.MAX_PAN_SPEED.toString()
+    panSlider.step = "0.1"
 
-    fun apply(rotateStepDeg: Float, save: Boolean) {
-        controller.settings = ClientSettings(rotateStepDeg = rotateStepDeg)
+    fun apply(next: ClientSettings, save: Boolean) {
+        // 移動の速さは小数第 1 位までにそろえる
+        controller.settings = next.copy(panSpeed = round(next.panSpeed * 10f) / 10f)
         // 範囲外の値は Controller 側で丸められるので、丸めたあとの値を表示・保存する
-        val actual = controller.settings.rotateStepDeg.toInt()
-        slider.value = actual.toString()
-        valueLabel.textContent = "$actual°"
-        if (save) storageSet(ROTATE_STEP_KEY, actual.toString())
+        val actual = controller.settings
+        val rotate = actual.rotateStepDeg.toInt()
+        val pan = actual.panSpeed.asDynamic().toFixed(1) as String
+        rotateSlider.value = rotate.toString()
+        rotateLabel.textContent = "$rotate°"
+        panSlider.value = pan
+        panLabel.textContent = "×$pan"
+        if (save) {
+            storageSet(ROTATE_STEP_KEY, rotate.toString())
+            storageSet(PAN_SPEED_KEY, pan)
+        }
     }
 
-    apply(storageGet(ROTATE_STEP_KEY)?.toFloatOrNull() ?: ClientSettings.DEFAULT_ROTATE_STEP_DEG, save = false)
+    apply(
+        ClientSettings(
+            rotateStepDeg = storageGet(ROTATE_STEP_KEY)?.toFloatOrNull() ?: ClientSettings.DEFAULT_ROTATE_STEP_DEG,
+            panSpeed = storageGet(PAN_SPEED_KEY)?.toFloatOrNull() ?: ClientSettings.DEFAULT_PAN_SPEED,
+        ),
+        save = false,
+    )
 
-    slider.addEventListener("input", { apply(slider.value.toFloat(), save = true) })
+    fun update(change: (ClientSettings) -> ClientSettings) = apply(change(controller.settings), save = true)
+
+    rotateSlider.addEventListener("input", { update { it.copy(rotateStepDeg = rotateSlider.value.toFloat()) } })
     document.getElementById("rotate-step-down")?.addEventListener("click", {
-        apply(controller.settings.rotateStepDeg - 1f, save = true)
+        update { it.copy(rotateStepDeg = it.rotateStepDeg - 1f) }
     })
     document.getElementById("rotate-step-up")?.addEventListener("click", {
-        apply(controller.settings.rotateStepDeg + 1f, save = true)
+        update { it.copy(rotateStepDeg = it.rotateStepDeg + 1f) }
     })
+
+    panSlider.addEventListener("input", { update { it.copy(panSpeed = panSlider.value.toFloat()) } })
+    document.getElementById("pan-speed-down")?.addEventListener("click", {
+        update { it.copy(panSpeed = it.panSpeed - 0.1f) }
+    })
+    document.getElementById("pan-speed-up")?.addEventListener("click", {
+        update { it.copy(panSpeed = it.panSpeed + 0.1f) }
+    })
+
     document.getElementById("settings-reset")?.addEventListener("click", {
         storageRemove(ROTATE_STEP_KEY)
-        apply(ClientSettings.DEFAULT_ROTATE_STEP_DEG, save = false)
+        storageRemove(PAN_SPEED_KEY)
+        apply(ClientSettings(), save = false)
     })
 
     document.getElementById("settings-open")?.addEventListener("click", { overlay.hidden = false })

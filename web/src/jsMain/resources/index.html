@@ -28,7 +28,7 @@
       </section>
     </aside>
     <section id="surface">
-      <p class="hint">2本指: 拡大縮小・回転 ／ 2本指タップ: 取り消し ／ 3本指タップ: やり直し</p>
+      <p class="hint">2本指: 拡大縮小・回転・移動 ／ 2本指タップ: 取り消し ／ 3本指タップ: やり直し</p>
     </section>
   </main>
 
@@ -47,6 +47,19 @@
           <button type="button" class="step" id="rotate-step-up" aria-label="大きくする">＋</button>
         </div>
         <p class="note">2 本指をこの角度だけ回すごとに、キャンバスを 1 回回転させます。小さいほど少し回しただけで回ります。</p>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <span>移動の速さ</span>
+          <output id="pan-speed-value"></output>
+        </div>
+        <div class="field-input">
+          <button type="button" class="step" id="pan-speed-down" aria-label="遅くする">−</button>
+          <input type="range" id="pan-speed">
+          <button type="button" class="step" id="pan-speed-up" aria-label="速くする">＋</button>
+        </div>
+        <p class="note">2 本指でスライドした距離の何倍だけキャンバスを動かすかです。</p>
       </div>
 
       <p class="note">設定はこの iPad の Safari に保存されます。</p>
