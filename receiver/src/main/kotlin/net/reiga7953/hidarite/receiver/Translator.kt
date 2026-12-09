@@ -35,6 +35,12 @@ class Translator(
     // ドラッグを始められなかった（対象外のアプリの上だった）ので、PanEnd まで移動を無視する
     private var panBlocked = false
 
+    // 疑似タッチの指。iPad の 2 本指の変形をそのまま写す
+    private val fingers = VirtualFingers()
+
+    // 疑似タッチを置けなかったので、TouchEnd まで無視する
+    private var touchBlocked = false
+
     fun handle(message: Message) {
         // ドラッグの途中ではプロファイルを変えない（手のひらツールのキーを押したままになるのを防ぐ）
         val gesture = message is Message.Zoom || message is Message.RotateStep || message is Message.Pan
@@ -48,11 +54,14 @@ class Translator(
             is Message.RotateStep -> rotateStep(message.clockwise)
             is Message.Pan -> pan(message.dx, message.dy)
             Message.PanEnd -> endPan()
+            is Message.Touch -> touch(message)
+            Message.TouchEnd -> endTouch()
             Message.ReleaseAll -> releaseAll()
         }
     }
 
     fun releaseAll() {
+        endTouch()
         endPan()
         // JDK 21 の SequencedCollection.reversed() に解決されないよう、List にしてから逆順にする
         for (vk in held.toList().asReversed()) sink.keyUp(vk)
@@ -172,6 +181,25 @@ class Translator(
         handDragKeys = null
         sink.endDrag()
         keys.asReversed().forEach { held.remove(it); sink.keyUp(it) }
+    }
+
+    private fun touch(message: Message.Touch) {
+        if (touchBlocked) return
+        if (!fingers.active) {
+            val area = sink.touchArea()
+            if (area == null) {
+                touchBlocked = true
+                return
+            }
+            sink.touch(fingers.begin(area))
+        }
+        fingers.move(message.scale, message.rotationDeg, message.dx, message.dy).forEach(sink::touch)
+    }
+
+    private fun endTouch() {
+        touchBlocked = false
+        val up = fingers.end()
+        if (up.isNotEmpty()) sink.touch(up)
     }
 
     private fun wheelPan(dx: Double, dy: Double) {

@@ -1,10 +1,7 @@
 package net.reiga7953.hidarite.receiver.input
 
 /**
- * OS に入力を流す先。キー、ホイール、マウスの左ボタンでのドラッグ。
- *
- * TODO: InjectSyntheticPointerInput でタッチを合成する実装を足す
- *       （iPad の 2 本指の動きを、描画ソフト上のピンチ・回転としてそのまま流す）
+ * OS に入力を流す先。キー、ホイール、マウスの左ボタンでのドラッグ、疑似タッチ。
  */
 interface InputSink {
     fun keyDown(vk: Int)
@@ -25,6 +22,15 @@ interface InputSink {
 
     /** 左ボタンを離して、マウスカーソルをドラッグを始めた位置に戻す。ドラッグ中でなければ何もしない。 */
     fun endDrag()
+
+    /**
+     * 疑似タッチを置く場所（今のマウスカーソルの位置と、そのモニターの範囲）。
+     * 送ってはいけないウィンドウの上や、疑似タッチが使えないときは null。
+     */
+    fun touchArea(): TouchArea?
+
+    /** 疑似タッチの指を 1 フレーム分まとめて流す。 */
+    fun touch(contacts: List<TouchContact>)
 }
 
 /** Windows 以外（WSL2 での開発中など）で使う。何も送らずにログに出す。 */
@@ -44,4 +50,9 @@ class LoggingInputSink(private val log: (String) -> Unit) : InputSink {
     override fun dragBy(dx: Double, dy: Double) = log("drag %.1f, %.1f".format(dx, dy))
 
     override fun endDrag() = log("drag 終了")
+
+    override fun touchArea(): TouchArea = TouchArea(960, 540, 0, 0, 1920, 1080)
+
+    override fun touch(contacts: List<TouchContact>) =
+        log("touch " + contacts.joinToString { "${it.id}:${it.phase.name.lowercase()}(${it.x}, ${it.y})" })
 }

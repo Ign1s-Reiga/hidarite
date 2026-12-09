@@ -85,6 +85,25 @@ class Win32InputSink(
         moveTo(dragOriginX, dragOriginY)
     }
 
+    private val touchInjector = Win32TouchInjector(log)
+
+    override fun touchArea(): TouchArea? {
+        // タッチはその位置のウィンドウに届くので、カーソルの下のアプリで確かめる
+        if (!allowed(probe.appUnderCursor())) return null
+        if (!touchInjector.available()) return null
+        val user32 = User32.INSTANCE
+        val point = WinDef.POINT()
+        if (!user32.GetCursorPos(point)) return null
+        val monitor = user32.MonitorFromPoint(WinDef.POINT.ByValue(point.x, point.y), MONITOR_DEFAULTTONEAREST)
+        val info = WinUser.MONITORINFO()
+        if (!user32.GetMonitorInfo(monitor, info).booleanValue()) return null
+        // タスクバーには触れないよう、作業領域の中に置く
+        val work = info.rcWork
+        return TouchArea(point.x, point.y, work.left, work.top, work.right, work.bottom)
+    }
+
+    override fun touch(contacts: List<TouchContact>) = touchInjector.inject(contacts)
+
     private fun sendMouse(flags: Long, dx: Int = 0, dy: Int = 0) {
         val input = newInput()
         input.type = WinDef.DWORD(INPUT_MOUSE)
@@ -170,5 +189,6 @@ class Win32InputSink(
         const val SM_YVIRTUALSCREEN = 77
         const val SM_CXVIRTUALSCREEN = 78
         const val SM_CYVIRTUALSCREEN = 79
+        const val MONITOR_DEFAULTTONEAREST = 2
     }
 }
