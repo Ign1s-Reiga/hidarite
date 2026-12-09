@@ -26,12 +26,12 @@ class ReceiverConfigTest {
         val config = parse(
             """
             ibispaint.rotate.invert=true
-            clipstudiopaint.rotate.stepDeg=30
+            clipstudiopaint.zoom.stepRatio=1.3
             zoom.mode=keys
             """,
         )
         assertEquals(true, config.profileFor("ibispaint").invertRotate)
-        assertEquals(30.0, config.profileFor("clipstudiopaint").rotateStepDeg)
+        assertEquals(1.3, config.profileFor("clipstudiopaint").zoomStepRatio)
         // 頭に何も付けない設定は、アプリごとの設定には効かない
         assertEquals(ZoomMode.CTRL_WHEEL, config.profileFor("clipstudiopaint").zoomMode)
         assertEquals(ZoomMode.KEYS, config.profileFor(null).zoomMode)

@@ -15,7 +15,8 @@ class MessageTest {
             Message.Key("space", KeyAction.DOWN),
             Message.Key("space", KeyAction.UP),
             Message.Zoom(1.25),
-            Message.Rotate(-2.5),
+            Message.RotateStep(clockwise = true),
+            Message.RotateStep(clockwise = false),
             Message.Pan(3.0, -1.5),
             Message.ReleaseAll,
         )
@@ -33,5 +34,6 @@ class MessageTest {
         assertNull(Message.decode("zoom 0"))
         assertNull(Message.decode("zoom abc"))
         assertNull(Message.decode("pan 1"))
+        assertNull(Message.decode("rot -2.5"))
     }
 }

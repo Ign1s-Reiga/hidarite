@@ -2,6 +2,7 @@ package net.reiga7953.hidarite.receiver
 
 import net.reiga7953.hidarite.protocol.KeyAction
 import net.reiga7953.hidarite.protocol.Message
+import net.reiga7953.hidarite.protocol.PROTOCOL_VERSION
 import net.reiga7953.hidarite.receiver.input.InputSink
 import kotlin.math.abs
 import kotlin.math.ln
@@ -25,19 +26,18 @@ class Translator(
 
     private var profile: Profile = currentProfile()
     private var zoomAccumulated = 0.0
-    private var rotateAccumulated = 0.0
     private var panXAccumulated = 0.0
     private var panYAccumulated = 0.0
 
     fun handle(message: Message) {
-        if (message is Message.Zoom || message is Message.Rotate || message is Message.Pan) {
+        if (message is Message.Zoom || message is Message.RotateStep || message is Message.Pan) {
             updateProfile()
         }
         when (message) {
-            is Message.Hello -> log("iPad が接続しました（プロトコル v${message.version}）")
+            is Message.Hello -> hello(message.version)
             is Message.Key -> key(message)
             is Message.Zoom -> zoom(message.factor)
-            is Message.Rotate -> rotate(message.degrees)
+            is Message.RotateStep -> rotateStep(message.clockwise)
             is Message.Pan -> pan(message.dx, message.dy)
             Message.ReleaseAll -> releaseAll()
         }
@@ -96,19 +96,15 @@ class Translator(
         }
     }
 
-    private fun rotate(degrees: Double) {
-        rotateAccumulated += degrees
-        val step = profile.rotateStepDeg
-        while (rotateAccumulated >= step) {
-            rotateStep(clockwise = true)
-            rotateAccumulated -= step
-        }
-        while (rotateAccumulated <= -step) {
-            rotateStep(clockwise = false)
-            rotateAccumulated += step
+    private fun hello(version: Int) {
+        if (version == PROTOCOL_VERSION) {
+            log("iPad が接続しました（プロトコル v$version）")
+        } else {
+            log("iPad のページが古い（v$version、受信アプリは v$PROTOCOL_VERSION）。iPad のページを再読み込みしてください")
         }
     }
 
+    /** キャンバスを 1 回分回す。何度ごとに 1 回にするかは iPad 側の設定で決まる。 */
     private fun rotateStep(clockwise: Boolean) {
         when (profile.rotateMode) {
             RotateMode.KEYS -> chord(if (clockwise) profile.rotateRight else profile.rotateLeft)?.let(::tap)
@@ -126,7 +122,6 @@ class Translator(
         if (next != profile) {
             profile = next
             zoomAccumulated = 0.0
-            rotateAccumulated = 0.0
             panXAccumulated = 0.0
             panYAccumulated = 0.0
         }

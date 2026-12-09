@@ -38,6 +38,7 @@ class GestureRecognizer(
     private var exceededTapSlop = false
     private var gestureStarted = false
     private var lock: Component? = null
+    private var transformActive = false
 
     // 2 本指の基準。指の本数が変わるたびに取り直す
     private var base: TwoFinger? = null
@@ -80,6 +81,7 @@ class GestureRecognizer(
 
     fun up(id: Long, timeMs: Long) {
         pointers.remove(id) ?: return
+        endTransformIfNeeded()
         if (pointers.isNotEmpty()) {
             resetTwoFinger()
             return
@@ -95,6 +97,7 @@ class GestureRecognizer(
     fun cancel(id: Long) {
         pointers.remove(id) ?: return
         gestureStarted = true // キャンセルされたセッションはタップにしない
+        endTransformIfNeeded()
         if (pointers.isNotEmpty()) {
             resetTwoFinger()
             return
@@ -158,6 +161,7 @@ class GestureRecognizer(
             Component.ROTATE -> GestureEvent.Transform(1f, rotation, 0f, 0f)
             Component.PAN -> GestureEvent.Transform(1f, 0f, panX, panY)
         }
+        transformActive = true
         listener(event)
     }
 
@@ -173,6 +177,14 @@ class GestureRecognizer(
             distance = hypot(dx, dy),
             angleDeg = (atan2(dy, dx) * 180.0 / PI).toFloat(),
         )
+    }
+
+    /** 2 本指の変形を流している途中で指が 2 本未満になったら、終わりを知らせる。 */
+    private fun endTransformIfNeeded() {
+        if (transformActive && pointers.size < 2) {
+            transformActive = false
+            listener(GestureEvent.TransformEnd)
+        }
     }
 
     private fun resetTwoFinger() {

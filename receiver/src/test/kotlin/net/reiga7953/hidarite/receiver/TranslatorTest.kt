@@ -58,9 +58,10 @@ class TranslatorTest {
     @Test
     fun rotationUsesConfiguredKeys() {
         val events = run(
-            Profile(rotateStepDeg = 15.0, rotateLeft = "q", rotateRight = "w"),
-            Message.Rotate(20.0), // 右に 1 回、5 度残る
-            Message.Rotate(-40.0), // -35 度 → 左に 2 回、-5 度残る
+            Profile(rotateLeft = "q", rotateRight = "w"),
+            Message.RotateStep(clockwise = true),
+            Message.RotateStep(clockwise = false),
+            Message.RotateStep(clockwise = false),
         )
         assertEquals(listOf("down:57", "up:57", "down:51", "up:51", "down:51", "up:51"), events)
     }
@@ -79,8 +80,8 @@ class TranslatorTest {
     fun ibisPaintRotatesWithShiftWheelAndZoomsWithPlainWheel() {
         val events = run(
             Profile.builtIn("ibispaint"),
-            Message.Rotate(20.0), // 時計回りに 1 回
-            Message.Rotate(-30.0), // 残り 5 度 - 30 度 = -25 度 → 反時計回りに 1 回
+            Message.RotateStep(clockwise = true),
+            Message.RotateStep(clockwise = false),
             Message.Zoom(1.2), // 1 段
         )
         assertEquals(
@@ -94,9 +95,9 @@ class TranslatorTest {
         val sink = RecordingSink()
         var current = Profile.builtIn("clipstudiopaint")
         val translator = Translator({ current }, sink)
-        translator.handle(Message.Rotate(16.0))
+        translator.handle(Message.RotateStep(clockwise = true))
         current = Profile.builtIn("ibispaint")
-        translator.handle(Message.Rotate(16.0))
+        translator.handle(Message.RotateStep(clockwise = true))
         assertEquals(listOf("down:DE", "up:DE", "down:10", "wheel:v:-120", "up:10"), sink.events)
     }
 }

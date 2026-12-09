@@ -87,4 +87,48 @@ class ControllerTest {
         assertEquals(listOf("key tap ]", "key tap ]", "key tap [", "key tap ["), out)
         assertTrue(abs(controller.knobAngleDeg - (-10f)) < 0.01f, "angle = ${controller.knobAngleDeg}")
     }
+
+    /** 2 本指を、中心 (150, 150)・半径 50 の円の上で from 度から to 度まで 1 度ずつ回す。 */
+    private fun Controller.twist(from: Int, to: Int) {
+        fun at(deg: Int): Pair<Float, Float> {
+            val rad = deg * PI.toFloat() / 180f
+            return Pair(150f + 50f * cos(rad), 150f + 50f * sin(rad))
+        }
+        pointerDown(1, at(from + 180).first, at(from + 180).second, 0)
+        pointerDown(2, at(from).first, at(from).second, 0)
+        var t = 0L
+        val angles = if (to >= from) from..to else from downTo to
+        for (deg in angles) {
+            t += 16
+            pointerMove(1, at(deg + 180).first, at(deg + 180).second, t)
+            pointerMove(2, at(deg).first, at(deg).second, t)
+        }
+        pointerUp(1, t + 16)
+        pointerUp(2, t + 16)
+    }
+
+    @Test
+    fun rotationIsQuantizedByClientSetting() {
+        val out = mutableListOf<String>()
+        val controller = Controller(layout, GestureConfig(lockToDominant = true)) { out += it }
+
+        // 既定（15 度）: 6 度の遊びのあとに 54 度 → 3 回
+        controller.twist(0, 60)
+        assertEquals(List(3) { "rot cw" }, out.filter { it.startsWith("rot") })
+
+        // 30 度に変えると、同じ 60 度でも 1 回
+        out.clear()
+        controller.settings = ClientSettings(rotateStepDeg = 30f)
+        controller.twist(0, -60)
+        assertEquals(listOf("rot ccw"), out.filter { it.startsWith("rot") })
+    }
+
+    @Test
+    fun settingsAreClampedToRange() {
+        val controller = Controller(layout, GestureConfig()) {}
+        controller.settings = ClientSettings(rotateStepDeg = 0.1f)
+        assertEquals(ClientSettings.MIN_ROTATE_STEP_DEG, controller.settings.rotateStepDeg)
+        controller.settings = ClientSettings(rotateStepDeg = 500f)
+        assertEquals(ClientSettings.MAX_ROTATE_STEP_DEG, controller.settings.rotateStepDeg)
+    }
 }

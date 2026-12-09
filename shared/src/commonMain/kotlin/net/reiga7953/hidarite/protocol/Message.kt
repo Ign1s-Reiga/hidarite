@@ -10,12 +10,15 @@ package net.reiga7953.hidarite.protocol
  * key tap ctrl+z
  * key down space
  * zoom 1.0234
- * rot -2.5
+ * rot cw
  * pan 3.0 -1.5
  * release
  * ```
  */
-const val PROTOCOL_VERSION: Int = 1
+/**
+ * 2: 回転を「角度」ではなく「1 回分」で送るようにした（何度ごとに 1 回にするかはクライアント側で決める）。
+ */
+const val PROTOCOL_VERSION: Int = 2
 
 enum class KeyAction(val wire: String) {
     DOWN("down"),
@@ -38,8 +41,8 @@ sealed interface Message {
     /** 前回からの拡大率。1.0 より大きければ拡大。 */
     data class Zoom(val factor: Double) : Message
 
-    /** 前回からの回転量（度）。正なら時計回り。 */
-    data class Rotate(val degrees: Double) : Message
+    /** キャンバスを 1 回分回す。1 回が何度の指の動きに当たるかはクライアントの設定で決まる。 */
+    data class RotateStep(val clockwise: Boolean) : Message
 
     /** 前回からの移動量（iPad 側のポイント単位）。 */
     data class Pan(val dx: Double, val dy: Double) : Message
@@ -51,7 +54,7 @@ sealed interface Message {
         is Hello -> "hello $version"
         is Key -> "key ${action.wire} $chord"
         is Zoom -> "zoom $factor"
-        is Rotate -> "rot $degrees"
+        is RotateStep -> if (clockwise) "rot cw" else "rot ccw"
         is Pan -> "pan $dx $dy"
         ReleaseAll -> "release"
     }
@@ -69,7 +72,11 @@ sealed interface Message {
                     Key(parts[2], action)
                 }
                 "zoom" -> parts.getOrNull(1)?.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { Zoom(it) }
-                "rot" -> parts.getOrNull(1)?.toDoubleOrNull()?.let { Rotate(it) }
+                "rot" -> when (parts.getOrNull(1)) {
+                    "cw" -> RotateStep(clockwise = true)
+                    "ccw" -> RotateStep(clockwise = false)
+                    else -> null
+                }
                 "pan" -> {
                     val dx = parts.getOrNull(1)?.toDoubleOrNull() ?: return null
                     val dy = parts.getOrNull(2)?.toDoubleOrNull() ?: return null

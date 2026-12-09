@@ -33,6 +33,15 @@ class Controller(
     private val heldButtons = mutableSetOf<Int>()
     private var dragAccumulated = 0f
 
+    private var rotateAccumulated = 0f
+
+    /** iPad 側の設定。変えるとすぐ反映される。 */
+    var settings: ClientSettings = ClientSettings()
+        set(value) {
+            field = value.normalized()
+            rotateAccumulated = 0f
+        }
+
     private var knobLastAngle: Float? = null
     private var knobAccumulated = 0f
 
@@ -119,7 +128,7 @@ class Controller(
 
             is GestureEvent.Transform -> {
                 if (event.scale != 1f) emit(Message.Zoom(event.scale.toDouble()))
-                if (event.rotationDeg != 0f) emit(Message.Rotate(event.rotationDeg.toDouble()))
+                if (event.rotationDeg != 0f) rotate(event.rotationDeg)
                 if (event.panX != 0f || event.panY != 0f) {
                     emit(Message.Pan(event.panX.toDouble(), event.panY.toDouble()))
                 }
@@ -140,6 +149,23 @@ class Controller(
             }
 
             GestureEvent.DragEnd -> dragAccumulated = 0f
+
+            // 指を離したら、1 回分に届かなかった回転は捨てる
+            GestureEvent.TransformEnd -> rotateAccumulated = 0f
+        }
+    }
+
+    /** 2 本指の回転を溜めて、設定した角度ごとに 1 回分として送る。 */
+    private fun rotate(deltaDeg: Float) {
+        val step = settings.rotateStepDeg
+        rotateAccumulated += deltaDeg
+        while (rotateAccumulated >= step) {
+            emit(Message.RotateStep(clockwise = true))
+            rotateAccumulated -= step
+        }
+        while (rotateAccumulated <= -step) {
+            emit(Message.RotateStep(clockwise = false))
+            rotateAccumulated += step
         }
     }
 

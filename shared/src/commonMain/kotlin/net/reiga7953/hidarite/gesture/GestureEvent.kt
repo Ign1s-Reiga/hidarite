@@ -15,6 +15,9 @@ sealed interface GestureEvent {
         val panY: Float,
     ) : GestureEvent
 
+    /** 2 本指の変形が終わった（指が 2 本未満になった）。 */
+    data object TransformEnd : GestureEvent
+
     /** 1 本指のドラッグ。前回からの差分。 */
     data class Drag(val dx: Float, val dy: Float) : GestureEvent
 

@@ -37,8 +37,6 @@ data class Profile(
     val zoomIn: String = "ctrl+;",
     val zoomOut: String = "ctrl+-",
     val rotateMode: RotateMode = RotateMode.KEYS,
-    /** 指をこの角度だけ回すごとに 1 回回転させる。ソフト側の 1 回あたりの回転角に合わせる。 */
-    val rotateStepDeg: Double = 15.0,
     val rotateLeft: String = "-",
     /** JIS 配列の「^」キー。US 配列の「'」と同じキーで、クリスタの既定の右回転。 */
     val rotateRight: String = "^",
@@ -73,7 +71,6 @@ data class Profile(
                 zoomIn = str("zoom.in", defaults.zoomIn),
                 zoomOut = str("zoom.out", defaults.zoomOut),
                 rotateMode = enumOrDefault(raw("rotate.mode"), defaults.rotateMode),
-                rotateStepDeg = dbl("rotate.stepDeg", defaults.rotateStepDeg).coerceAtLeast(1.0),
                 rotateLeft = str("rotate.left", defaults.rotateLeft),
                 rotateRight = str("rotate.right", defaults.rotateRight),
                 invertRotate = bool("rotate.invert", defaults.invertRotate),
@@ -179,7 +176,7 @@ data class ReceiverConfig(
             |#
             |# 2 本指の拡大縮小 zoom.mode: ctrl_wheel（Ctrl+ホイール）/ wheel（ホイールだけ）/ keys（zoom.in と zoom.out を送る）
             |# 2 本指の回転 rotate.mode: keys（rotate.left と rotate.right を送る）/ shift_wheel（Shift+ホイール）
-            |#   rotate.stepDeg は指を何度回すごとに 1 回回転させるか。ソフト側の 1 回あたりの角度に合わせる
+            |#   指を何度回すごとに 1 回回転させるかは、iPad 側の設定画面で決める
             |# 2 本指の移動 pan.mode: none / wheel
             |#
             |# クリスタ（既定値と同じ）
@@ -187,7 +184,6 @@ data class ReceiverConfig(
             |#clipstudiopaint.rotate.mode=keys
             |#clipstudiopaint.rotate.left=-
             |#clipstudiopaint.rotate.right=^
-            |#clipstudiopaint.rotate.stepDeg=15
             |#
             |# ibisPaint（既定値と同じ）
             |#ibispaint.zoom.mode=wheel
