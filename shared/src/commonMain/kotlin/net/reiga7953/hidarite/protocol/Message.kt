@@ -6,21 +6,24 @@ package net.reiga7953.hidarite.protocol
  * 1 メッセージ = 1 行のテキストで、空白区切り。依存ライブラリを増やさないために手書きしている。
  *
  * ```
- * hello 3
+ * hello 4
  * key tap ctrl+z
  * key down space
  * zoom 1.0234
  * rot cw
  * pan 3.0 -1.5
  * pan end
+ * touch 1.02 -0.5 3.0 -1.5
+ * touch end
  * release
  * ```
  */
 /**
  * 2: 回転を「角度」ではなく「1 回分」で送るようにした（何度ごとに 1 回にするかはクライアント側で決める）。
  * 3: 移動を PC の画面のピクセル単位（クライアント側で速さを掛けたあと）にし、終わりを「pan end」で知らせるようにした。
+ * 4: 2 本指の操作をそのまま疑似タッチとして送る「touch」を足した。
  */
-const val PROTOCOL_VERSION: Int = 3
+const val PROTOCOL_VERSION: Int = 4
 
 enum class KeyAction(val wire: String) {
     DOWN("down"),
@@ -52,6 +55,15 @@ sealed interface Message {
     /** 2 本指の移動が終わった。 */
     data object PanEnd : Message
 
+    /**
+     * 2 本指の操作を疑似タッチとして送る。値はすべて前回からの差分。
+     * scale は拡大率（1 で変化なし）、rotationDeg は時計回りが正、dx・dy は PC の画面のピクセル単位（速さを掛けたもの）。
+     */
+    data class Touch(val scale: Double, val rotationDeg: Double, val dx: Double, val dy: Double) : Message
+
+    /** 疑似タッチの指を離す。 */
+    data object TouchEnd : Message
+
     /** 押しっぱなしのキーを全部離す。切断時や画面を離れたときに送る。 */
     data object ReleaseAll : Message
 
@@ -62,6 +74,8 @@ sealed interface Message {
         is RotateStep -> if (clockwise) "rot cw" else "rot ccw"
         is Pan -> "pan $dx $dy"
         PanEnd -> "pan end"
+        is Touch -> "touch $scale $rotationDeg $dx $dy"
+        TouchEnd -> "touch end"
         ReleaseAll -> "release"
     }
 
@@ -88,6 +102,15 @@ sealed interface Message {
                     val dx = parts.getOrNull(1)?.toDoubleOrNull() ?: return null
                     val dy = parts.getOrNull(2)?.toDoubleOrNull() ?: return null
                     Pan(dx, dy)
+                }
+                "touch" -> {
+                    if (parts.getOrNull(1) == "end") return if (parts.size == 2) TouchEnd else null
+                    if (parts.size != 5) return null
+                    val scale = parts[1].toDoubleOrNull()?.takeIf { it > 0.0 } ?: return null
+                    val rotation = parts[2].toDoubleOrNull() ?: return null
+                    val dx = parts[3].toDoubleOrNull() ?: return null
+                    val dy = parts[4].toDoubleOrNull() ?: return null
+                    Touch(scale, rotation, dx, dy)
                 }
                 "release" -> ReleaseAll
                 else -> null

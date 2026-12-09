@@ -158,4 +158,46 @@ class ControllerTest {
         assertTrue(totalX in 80.0..110.0, "totalX = $totalX")
         assertEquals("pan end", out.last())
     }
+
+    @Test
+    fun touchModeSendsRotationWithoutSteps() {
+        val out = mutableListOf<String>()
+        val controller = Controller(layout, GestureConfig(lockToDominant = true)) { out += it }
+        controller.settings = ClientSettings(touchGestures = true)
+
+        controller.twist(0, 60)
+
+        assertTrue(out.none { it.startsWith("rot") || it.startsWith("zoom") || it.startsWith("pan") }, "$out")
+        val touches = out.filter { it.startsWith("touch ") && it != "touch end" }
+        val totalRotation = touches.sumOf { it.split(' ')[2].toDouble() }
+        // 遊び（6 度）を除いた約 54 度が、刻まれずにそのまま届く
+        assertTrue(totalRotation in 45.0..60.0, "totalRotation = $totalRotation")
+        assertEquals("touch end", out.last())
+    }
+
+    @Test
+    fun touchModeSendsZoomAndPanTogether() {
+        val out = mutableListOf<String>()
+        val controller = Controller(layout, GestureConfig()) { out += it }
+        controller.settings = ClientSettings(panSpeed = 1f, touchGestures = true)
+
+        controller.pointerDown(1, 100f, 100f, 0)
+        controller.pointerDown(2, 200f, 100f, 0)
+        // 指を広げながら右へ動かす（ショートカットのときは移動か拡大のどちらかに絞られる操作）
+        for (i in 1..20) {
+            controller.pointerMove(1, 100f + i * 1f, 100f, i * 16L)
+            controller.pointerMove(2, 200f + i * 5f, 100f, i * 16L)
+        }
+        controller.pointerUp(1, 400)
+        controller.pointerUp(2, 400)
+
+        val touches = out.filter { it.startsWith("touch ") && it != "touch end" }.map { line ->
+            line.split(' ').drop(1).map { it.toDouble() }
+        }
+        val totalScale = touches.fold(1.0) { acc, v -> acc * v[0] }
+        val totalX = touches.sumOf { it[2] }
+        assertTrue(totalScale > 1.3, "totalScale = $totalScale")
+        assertTrue(totalX > 30.0, "totalX = $totalX")
+        assertEquals("touch end", out.last())
+    }
 }

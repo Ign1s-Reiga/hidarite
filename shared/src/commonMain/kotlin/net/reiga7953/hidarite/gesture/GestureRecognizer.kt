@@ -13,7 +13,8 @@ import kotlin.math.max
  * スレッドセーフではないので、UI スレッドからだけ呼ぶこと。
  */
 class GestureRecognizer(
-    private val config: GestureConfig = GestureConfig(),
+    /** 途中で差し替えてもよい。差し替えは次の 2 本指の操作から効く。 */
+    var config: GestureConfig = GestureConfig(),
     private val listener: (GestureEvent) -> Unit,
 ) {
     private class Pointer(val startX: Float, val startY: Float) {

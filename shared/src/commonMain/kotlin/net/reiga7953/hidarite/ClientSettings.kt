@@ -9,6 +9,11 @@ data class ClientSettings(
     val rotateStepDeg: Float = DEFAULT_ROTATE_STEP_DEG,
     /** 2 本指で動かした距離の何倍だけキャンバスを動かすか。 */
     val panSpeed: Float = DEFAULT_PAN_SPEED,
+    /**
+     * true なら 2 本指の操作をショートカットではなく疑似タッチとして送る（実験中）。
+     * 拡大縮小・回転・移動が同時に効き、回転も刻まずに送る。
+     */
+    val touchGestures: Boolean = false,
 ) {
     /** 範囲外の値を範囲内に収めたもの。 */
     fun normalized(): ClientSettings = copy(

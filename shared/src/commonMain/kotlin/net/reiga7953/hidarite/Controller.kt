@@ -23,7 +23,7 @@ import kotlin.math.hypot
  */
 class Controller(
     private val layout: Layout,
-    gestureConfig: GestureConfig,
+    private val gestureConfig: GestureConfig,
     private val send: (String) -> Unit,
 ) {
     /** Swift からは既定引数が使えないので、既定値だけで作るコンストラクタを用意しておく。 */
@@ -35,12 +35,19 @@ class Controller(
 
     private var rotateAccumulated = 0f
     private var panning = false
+    private var touching = false
 
     /** iPad 側の設定。変えるとすぐ反映される。 */
     var settings: ClientSettings = ClientSettings()
         set(value) {
             field = value.normalized()
             rotateAccumulated = 0f
+            // 疑似タッチでは拡大縮小・回転・移動を同時に送るので、成分を絞らない
+            recognizer.config = if (field.touchGestures) {
+                gestureConfig.copy(lockToDominant = false, panExclusive = false)
+            } else {
+                gestureConfig
+            }
         }
 
     private var knobLastAngle: Float? = null
@@ -120,6 +127,7 @@ class Controller(
         heldButtons.clear()
         // 受信アプリは ReleaseAll で移動（ドラッグ）も終わらせる
         panning = false
+        touching = false
         emit(Message.ReleaseAll)
     }
 
@@ -129,7 +137,18 @@ class Controller(
                 emit(Message.Key(it, KeyAction.TAP))
             }
 
-            is GestureEvent.Transform -> {
+            is GestureEvent.Transform -> if (settings.touchGestures) {
+                val speed = settings.panSpeed
+                emit(
+                    Message.Touch(
+                        scale = event.scale.toDouble(),
+                        rotationDeg = event.rotationDeg.toDouble(),
+                        dx = (event.panX * speed).toDouble(),
+                        dy = (event.panY * speed).toDouble(),
+                    ),
+                )
+                touching = true
+            } else {
                 if (event.scale != 1f) emit(Message.Zoom(event.scale.toDouble()))
                 if (event.rotationDeg != 0f) rotate(event.rotationDeg)
                 if (event.panX != 0f || event.panY != 0f) {
@@ -161,6 +180,10 @@ class Controller(
                 if (panning) {
                     panning = false
                     emit(Message.PanEnd)
+                }
+                if (touching) {
+                    touching = false
+                    emit(Message.TouchEnd)
                 }
             }
         }

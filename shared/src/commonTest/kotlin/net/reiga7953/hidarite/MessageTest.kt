@@ -19,6 +19,8 @@ class MessageTest {
             Message.RotateStep(clockwise = false),
             Message.Pan(3.0, -1.5),
             Message.PanEnd,
+            Message.Touch(1.02, -0.5, 3.0, -1.5),
+            Message.TouchEnd,
             Message.ReleaseAll,
         )
         for (m in messages) {
@@ -37,5 +39,8 @@ class MessageTest {
         assertNull(Message.decode("pan 1"))
         assertNull(Message.decode("rot -2.5"))
         assertNull(Message.decode("pan end now"))
+        assertNull(Message.decode("touch 1.0 0.0 1.0"))
+        assertNull(Message.decode("touch 0 0 0 0"))
+        assertNull(Message.decode("touch end now"))
     }
 }
