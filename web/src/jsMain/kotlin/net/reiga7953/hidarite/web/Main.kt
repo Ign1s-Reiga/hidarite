@@ -187,6 +187,7 @@ private fun setUpSurface(controller: Controller) {
 
 private const val ROTATE_STEP_KEY = "hidarite.rotateStepDeg"
 private const val PAN_SPEED_KEY = "hidarite.panSpeed"
+private const val TOUCH_GESTURES_KEY = "hidarite.touchGestures"
 
 /** 設定画面。値は localStorage に保存して、次に開いたときにも使う。 */
 private fun setUpSettings(controller: Controller) {
@@ -195,6 +196,8 @@ private fun setUpSettings(controller: Controller) {
     val rotateLabel = document.getElementById("rotate-step-value") as HTMLElement
     val panSlider = document.getElementById("pan-speed") as HTMLInputElement
     val panLabel = document.getElementById("pan-speed-value") as HTMLElement
+    val touchToggle = document.getElementById("touch-gestures") as HTMLInputElement
+    val rotateField = document.getElementById("rotate-step-field") as HTMLElement
 
     rotateSlider.min = ClientSettings.MIN_ROTATE_STEP_DEG.toInt().toString()
     rotateSlider.max = ClientSettings.MAX_ROTATE_STEP_DEG.toInt().toString()
@@ -214,9 +217,13 @@ private fun setUpSettings(controller: Controller) {
         rotateLabel.textContent = "$rotate°"
         panSlider.value = pan
         panLabel.textContent = "×$pan"
+        touchToggle.checked = actual.touchGestures
+        // 疑似タッチでは回転を刻まないので、回転の刻みは薄く表示する
+        rotateField.classList.toggle("inactive", actual.touchGestures)
         if (save) {
             storageSet(ROTATE_STEP_KEY, rotate.toString())
             storageSet(PAN_SPEED_KEY, pan)
+            storageSet(TOUCH_GESTURES_KEY, actual.touchGestures.toString())
         }
     }
 
@@ -224,6 +231,7 @@ private fun setUpSettings(controller: Controller) {
         ClientSettings(
             rotateStepDeg = storageGet(ROTATE_STEP_KEY)?.toFloatOrNull() ?: ClientSettings.DEFAULT_ROTATE_STEP_DEG,
             panSpeed = storageGet(PAN_SPEED_KEY)?.toFloatOrNull() ?: ClientSettings.DEFAULT_PAN_SPEED,
+            touchGestures = storageGet(TOUCH_GESTURES_KEY) == "true",
         ),
         save = false,
     )
@@ -238,6 +246,8 @@ private fun setUpSettings(controller: Controller) {
         update { it.copy(rotateStepDeg = it.rotateStepDeg + 1f) }
     })
 
+    touchToggle.addEventListener("change", { update { it.copy(touchGestures = touchToggle.checked) } })
+
     panSlider.addEventListener("input", { update { it.copy(panSpeed = panSlider.value.toFloat()) } })
     document.getElementById("pan-speed-down")?.addEventListener("click", {
         update { it.copy(panSpeed = it.panSpeed - 0.1f) }
@@ -249,6 +259,7 @@ private fun setUpSettings(controller: Controller) {
     document.getElementById("settings-reset")?.addEventListener("click", {
         storageRemove(ROTATE_STEP_KEY)
         storageRemove(PAN_SPEED_KEY)
+        storageRemove(TOUCH_GESTURES_KEY)
         apply(ClientSettings(), save = false)
     })
 

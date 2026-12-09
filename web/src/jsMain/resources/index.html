@@ -37,6 +37,14 @@
       <h2 id="settings-title">設定</h2>
 
       <div class="field">
+        <label class="field-head field-toggle">
+          <span>2 本指の操作を疑似タッチで送る（実験）</span>
+          <input type="checkbox" id="touch-gestures">
+        </label>
+        <p class="note">オンにすると、2 本指の操作をショートカットではなく PC の画面へのタッチとして送ります。拡大縮小・回転・移動が同時に効き、回転も刻みません。クリスタでは「環境設定」→「タッチジェスチャー」で CLIP STUDIO のジェスチャーを選んでおいてください。</p>
+      </div>
+
+      <div class="field" id="rotate-step-field">
         <div class="field-head">
           <span>回転の刻み</span>
           <output id="rotate-step-value"></output>
@@ -46,7 +54,7 @@
           <input type="range" id="rotate-step">
           <button type="button" class="step" id="rotate-step-up" aria-label="大きくする">＋</button>
         </div>
-        <p class="note">2 本指をこの角度だけ回すごとに、キャンバスを 1 回回転させます。小さいほど少し回しただけで回ります。</p>
+        <p class="note">2 本指をこの角度だけ回すごとに、キャンバスを 1 回回転させます。小さいほど少し回しただけで回ります。疑似タッチのときは使いません。</p>
       </div>
 
       <div class="field">

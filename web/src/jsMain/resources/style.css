@@ -233,6 +233,23 @@ main {
   font-weight: 600;
 }
 
+.field-toggle {
+  align-items: center;
+  gap: 12px;
+}
+
+.field-toggle input[type="checkbox"] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--ok);
+}
+
+.field.inactive {
+  opacity: 0.45;
+}
+
 .field-input {
   display: flex;
   align-items: center;
