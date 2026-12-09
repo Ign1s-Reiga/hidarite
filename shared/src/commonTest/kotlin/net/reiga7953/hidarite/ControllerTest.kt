@@ -111,6 +111,7 @@ class ControllerTest {
     fun rotationIsQuantizedByClientSetting() {
         val out = mutableListOf<String>()
         val controller = Controller(layout, GestureConfig(lockToDominant = true)) { out += it }
+        controller.settings = ClientSettings(touchGestures = false)
 
         // 既定（15 度）: 6 度の遊びのあとに 54 度 → 3 回
         controller.twist(0, 60)
@@ -118,7 +119,7 @@ class ControllerTest {
 
         // 30 度に変えると、同じ 60 度でも 1 回
         out.clear()
-        controller.settings = ClientSettings(rotateStepDeg = 30f)
+        controller.settings = ClientSettings(rotateStepDeg = 30f, touchGestures = false)
         controller.twist(0, -60)
         assertEquals(listOf("rot ccw"), out.filter { it.startsWith("rot") })
     }
@@ -138,7 +139,7 @@ class ControllerTest {
     fun twoFingerSlideSendsScaledPanAndEnd() {
         val out = mutableListOf<String>()
         val controller = Controller(layout, GestureConfig()) { out += it }
-        controller.settings = ClientSettings(panSpeed = 2f)
+        controller.settings = ClientSettings(panSpeed = 2f, touchGestures = false)
 
         controller.pointerDown(1, 100f, 100f, 0)
         controller.pointerDown(2, 200f, 100f, 0)

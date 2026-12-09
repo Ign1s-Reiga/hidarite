@@ -10,10 +10,10 @@ data class ClientSettings(
     /** 2 本指で動かした距離の何倍だけキャンバスを動かすか。 */
     val panSpeed: Float = DEFAULT_PAN_SPEED,
     /**
-     * true なら 2 本指の操作をショートカットではなく疑似タッチとして送る（実験中）。
+     * true なら 2 本指の操作をショートカットではなく疑似タッチとして送る。
      * 拡大縮小・回転・移動が同時に効き、回転も刻まずに送る。
      */
-    val touchGestures: Boolean = false,
+    val touchGestures: Boolean = DEFAULT_TOUCH_GESTURES,
 ) {
     /** 範囲外の値を範囲内に収めたもの。 */
     fun normalized(): ClientSettings = copy(
@@ -29,5 +29,7 @@ data class ClientSettings(
         const val DEFAULT_PAN_SPEED = 1.5f
         const val MIN_PAN_SPEED = 0.5f
         const val MAX_PAN_SPEED = 4f
+
+        const val DEFAULT_TOUCH_GESTURES = true
     }
 }

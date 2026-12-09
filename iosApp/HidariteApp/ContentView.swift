@@ -12,8 +12,8 @@ struct ContentView: View {
     @AppStorage("rotateStepDeg") private var rotateStepDeg: Double = 15
     /// 2 本指でスライドした距離の何倍だけ動かすか（ClientSettings.panSpeed）
     @AppStorage("panSpeed") private var panSpeed: Double = 1.5
-    /// 2 本指の操作を疑似タッチで送るか（ClientSettings.touchGestures、実験中）
-    @AppStorage("touchGestures") private var touchGestures = false
+    /// 2 本指の操作を疑似タッチで送るか（ClientSettings.touchGestures）
+    @AppStorage("touchGestures") private var touchGestures = ClientSettings.companion.DEFAULT_TOUCH_GESTURES
     @State private var showSettings = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -216,9 +216,9 @@ private struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle("2 本指の操作を疑似タッチで送る（実験）", isOn: $touchGestures)
+                    Toggle("2 本指の操作を疑似タッチで送る", isOn: $touchGestures)
                 } footer: {
-                    Text("オンにすると、2 本指の操作をショートカットではなく PC の画面へのタッチとして送ります。拡大縮小・回転・移動が同時に効き、回転も刻みません。クリスタでは「環境設定」→「タッチジェスチャー」で CLIP STUDIO のジェスチャーを選んでおいてください。")
+                    Text("オンにすると、2 本指の操作をショートカットではなく PC の画面へのタッチとして送ります。拡大縮小・回転・移動が同時に効き、回転も刻みません。クリスタでは「環境設定」→「タッチジェスチャー」で CLIP STUDIO のジェスチャーを選び、「タブレット」のタブレットサービスを Wintab にしておいてください。オフにするとショートカットで送ります。")
                 }
                 Section {
                     LabeledContent("回転の刻み", value: "\(Int(rotateStepDeg))°")
@@ -238,7 +238,7 @@ private struct SettingsView: View {
                     Button("初期値に戻す") {
                         rotateStepDeg = Double(ClientSettings.companion.DEFAULT_ROTATE_STEP_DEG)
                         panSpeed = Double(ClientSettings.companion.DEFAULT_PAN_SPEED)
-                        touchGestures = false
+                        touchGestures = ClientSettings.companion.DEFAULT_TOUCH_GESTURES
                     }
                 }
             }

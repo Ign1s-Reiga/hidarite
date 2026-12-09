@@ -231,7 +231,7 @@ private fun setUpSettings(controller: Controller) {
         ClientSettings(
             rotateStepDeg = storageGet(ROTATE_STEP_KEY)?.toFloatOrNull() ?: ClientSettings.DEFAULT_ROTATE_STEP_DEG,
             panSpeed = storageGet(PAN_SPEED_KEY)?.toFloatOrNull() ?: ClientSettings.DEFAULT_PAN_SPEED,
-            touchGestures = storageGet(TOUCH_GESTURES_KEY) == "true",
+            touchGestures = storageGet(TOUCH_GESTURES_KEY)?.let { it == "true" } ?: ClientSettings.DEFAULT_TOUCH_GESTURES,
         ),
         save = false,
     )

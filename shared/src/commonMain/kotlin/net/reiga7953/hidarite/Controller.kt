@@ -29,7 +29,7 @@ class Controller(
     /** Swift からは既定引数が使えないので、既定値だけで作るコンストラクタを用意しておく。 */
     constructor(send: (String) -> Unit) : this(Layouts.standard, GestureConfig(), send)
 
-    private val recognizer = GestureRecognizer(gestureConfig, ::onGesture)
+    private val recognizer = GestureRecognizer(configFor(ClientSettings()), ::onGesture)
     private val heldButtons = mutableSetOf<Int>()
     private var dragAccumulated = 0f
 
@@ -42,12 +42,7 @@ class Controller(
         set(value) {
             field = value.normalized()
             rotateAccumulated = 0f
-            // 疑似タッチでは拡大縮小・回転・移動を同時に送るので、成分を絞らない
-            recognizer.config = if (field.touchGestures) {
-                gestureConfig.copy(lockToDominant = false, panExclusive = false)
-            } else {
-                gestureConfig
-            }
+            recognizer.config = configFor(field)
         }
 
     private var knobLastAngle: Float? = null
@@ -201,6 +196,13 @@ class Controller(
             emit(Message.RotateStep(clockwise = false))
             rotateAccumulated += step
         }
+    }
+
+    /** 疑似タッチでは拡大縮小・回転・移動を同時に送るので、成分を絞らない。 */
+    private fun configFor(settings: ClientSettings): GestureConfig = if (settings.touchGestures) {
+        gestureConfig.copy(lockToDominant = false, panExclusive = false)
+    } else {
+        gestureConfig
     }
 
     private fun emit(message: Message) = send(message.encode())
