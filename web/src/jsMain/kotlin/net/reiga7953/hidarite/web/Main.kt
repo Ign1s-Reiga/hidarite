@@ -18,7 +18,7 @@ external fun encodeURIComponent(value: String): String
 
 fun main() {
     val status = document.getElementById("status") as HTMLElement
-    val connection = Connection(wsUrl(readQuery("t"))) { state ->
+    val connection = Connection(wsUrl(token())) { state ->
         status.setAttribute("data-state", state.name.lowercase())
         status.textContent = when (state) {
             Connection.State.CONNECTING -> "接続中…"
@@ -376,6 +376,21 @@ private fun capturePointer(el: HTMLElement, pointerId: Int) {
 }
 
 private fun now(): Long = Date.now().toLong()
+
+/**
+ * 接続用のトークン。アドレスの ?t= にあればそれを使って覚えておき、無ければ前に覚えたものを使う
+ * （ホーム画面から開いたときに、アドレスからトークンが落ちていても繋がるように）。
+ */
+private fun token(): String {
+    val fromQuery = readQuery("t")
+    if (fromQuery.isNotEmpty()) {
+        storageSet(TOKEN_KEY, fromQuery)
+        return fromQuery
+    }
+    return storageGet(TOKEN_KEY) ?: ""
+}
+
+private const val TOKEN_KEY = "hidarite.token"
 
 private fun readQuery(name: String): String {
     val params: dynamic = js("new URLSearchParams(window.location.search)")
