@@ -22,8 +22,10 @@ targets:
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
-        UIRequiresFullScreen: true
+        # iPadOS 26 からは全画面の指定（UIRequiresFullScreen）が使えなくなるので、どの向きでも動かす
         UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSLocalNetworkUsageDescription: 同じネットワークの PC に操作を送るために使います
