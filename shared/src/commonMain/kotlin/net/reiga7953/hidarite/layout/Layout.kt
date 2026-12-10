@@ -88,7 +88,7 @@ object Layouts {
         // レイヤーパレットの並びと同じく、上へなぞると上のレイヤー
         strip = StripBinding(
             label = "レイヤー",
-            stepPx = 28f,
+            stepPx = 34f,
             up = "alt+]",
             down = "alt+[",
         ),
