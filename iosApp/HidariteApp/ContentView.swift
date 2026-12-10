@@ -57,6 +57,8 @@ struct ContentView: View {
         .onAppear {
             let controller = Controller { line in
                 Task { @MainActor in connection.send(line) }
+                // Kotlin の (String) -> Unit は、Swift では KotlinUnit を返すクロージャになる
+                return KotlinUnit()
             }
             controller.settings = currentSettings
             connection.onOpen = { controller.connected() }
