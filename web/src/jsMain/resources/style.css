@@ -85,7 +85,16 @@ main {
   min-height: 0;
 }
 
+#dials {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 24px;
+}
+
 #knob-area {
+  flex: 0 1 180px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -134,9 +143,57 @@ main {
   background: var(--text);
 }
 
-#knob-label {
+#knob-label,
+#strip-label {
   font-size: 13px;
   color: var(--muted);
+}
+
+/* 縦になぞる帯。スクロールホイールのように、溝の模様が指についてくる */
+#strip-area {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+#strip {
+  position: relative;
+  width: 64px;
+  height: 180px;
+  border-radius: 22px;
+  border: 1px solid var(--edge);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  overflow: hidden;
+}
+
+#strip.active {
+  background: var(--glass-strong);
+}
+
+#strip-track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* 上下の端を薄くして、円筒が奥へ回り込んでいるように見せる */
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
+}
+
+#strip-face {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  /* 模様 1 周期分（24px）だけ上にはみ出させておき、0〜24px の範囲でずらす */
+  top: -24px;
+  bottom: 0;
+  background: repeating-linear-gradient(to bottom, var(--text) 0 2px, transparent 2px 24px);
+  opacity: 0.35;
+  will-change: transform;
 }
 
 .key {

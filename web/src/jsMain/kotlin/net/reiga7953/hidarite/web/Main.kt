@@ -31,6 +31,7 @@ fun main() {
 
     setUpButtons(controller)
     setUpKnob(controller)
+    setUpStrip(controller)
     setUpSurface(controller)
     setUpSettings(controller)
     blockSafariGestures()
@@ -118,13 +119,7 @@ private fun setUpKnob(controller: Controller) {
         if (pe.pointerId != activePointer) return@addEventListener
         e.preventDefault()
         // ブラウザが 1 回にまとめた途中の動きも拾って、角度の取りこぼしを減らす
-        val coalesced = pe.asDynamic().getCoalescedEvents
-        if (jsTypeOf(coalesced) == "function") {
-            val events = pe.asDynamic().getCoalescedEvents().unsafeCast<Array<PointerEvent>>()
-            if (events.isEmpty()) feed(pe) else events.forEach { feed(it) }
-        } else {
-            feed(pe)
-        }
+        forEachCoalesced(pe, ::feed)
         scheduleRedraw()
     })
     val release = { e: Event ->
@@ -137,6 +132,73 @@ private fun setUpKnob(controller: Controller) {
     }
     knob.addEventListener("pointerup", release)
     knob.addEventListener("pointercancel", release)
+}
+
+private fun setUpStrip(controller: Controller) {
+    val area = document.getElementById("strip-area") as HTMLElement
+    val binding = controller.strip
+    if (binding == null) {
+        area.style.display = "none"
+        return
+    }
+    (document.getElementById("strip-label") as HTMLElement).textContent = binding.label
+
+    val strip = document.getElementById("strip") as HTMLElement
+    val face = document.getElementById("strip-face") as HTMLElement
+    var activePointer: Int? = null
+
+    var frameRequested = false
+    fun scheduleRedraw() {
+        if (frameRequested) return
+        frameRequested = true
+        window.requestAnimationFrame {
+            frameRequested = false
+            // 模様は 1 周期ごとに同じなので、ずれを 0〜1 周期に収める
+            val shift = ((controller.stripOffset % STRIP_PATTERN_PX) + STRIP_PATTERN_PX) % STRIP_PATTERN_PX
+            face.style.transform = "translateY(${shift}px)"
+        }
+    }
+
+    strip.addEventListener("pointerdown", { e ->
+        val pe = e.unsafeCast<PointerEvent>()
+        e.preventDefault()
+        if (activePointer != null) return@addEventListener
+        activePointer = pe.pointerId
+        capturePointer(strip, pe.pointerId)
+        strip.classList.add("active")
+        controller.stripBegin(pe.clientY.toFloat())
+    })
+    strip.addEventListener("pointermove", { e ->
+        val pe = e.unsafeCast<PointerEvent>()
+        if (pe.pointerId != activePointer) return@addEventListener
+        e.preventDefault()
+        forEachCoalesced(pe) { controller.stripMove(it.clientY.toFloat()) }
+        scheduleRedraw()
+    })
+    val release = { e: Event ->
+        val pe = e.unsafeCast<PointerEvent>()
+        if (pe.pointerId == activePointer) {
+            activePointer = null
+            strip.classList.remove("active")
+            controller.stripEnd()
+        }
+    }
+    strip.addEventListener("pointerup", release)
+    strip.addEventListener("pointercancel", release)
+}
+
+/** 帯の溝の模様 1 周期の高さ（style.css の #strip-face と合わせる）。 */
+private const val STRIP_PATTERN_PX = 24f
+
+/** ブラウザが 1 回にまとめた途中の動きも含めて、順に渡す。 */
+private fun forEachCoalesced(pe: PointerEvent, block: (PointerEvent) -> Unit) {
+    val coalesced = pe.asDynamic().getCoalescedEvents
+    if (jsTypeOf(coalesced) == "function") {
+        val events = pe.asDynamic().getCoalescedEvents().unsafeCast<Array<PointerEvent>>()
+        if (events.isEmpty()) block(pe) else events.forEach(block)
+    } else {
+        block(pe)
+    }
 }
 
 private fun setUpSurface(controller: Controller) {

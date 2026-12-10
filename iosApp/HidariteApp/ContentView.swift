@@ -26,8 +26,13 @@ struct ContentView: View {
                 HStack(spacing: 16) {
                     VStack(spacing: 16) {
                         ButtonPanel(controller: controller)
-                        if let knob = controller.knob {
-                            KnobView(controller: controller, label: knob.label)
+                        HStack(alignment: .bottom, spacing: 24) {
+                            if let knob = controller.knob {
+                                KnobView(controller: controller, label: knob.label)
+                            }
+                            if let strip = controller.strip {
+                                StripView(controller: controller, label: strip.label)
+                            }
                         }
                     }
                     .frame(maxWidth: 320)
@@ -124,6 +129,77 @@ private struct KeyButton: View {
 }
 
 /// つまみ。回した角度の計算とキーへの変換は Kotlin の Controller に任せる。
+/// 縦になぞる帯。スクロールホイールのように、溝の模様が指についてくる。
+private struct StripView: View {
+    let controller: Controller
+    let label: String
+    @State private var offset: Double = 0
+    @State private var touching = false
+
+    private let width: CGFloat = 64
+    private let height: CGFloat = 180
+    /// 溝の間隔
+    private let spacing: Double = 24
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 22)
+                    .fill(.clear)
+                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
+                Canvas { context, size in
+                    // 模様は 1 周期ごとに同じなので、ずれを 0〜1 周期に収めて描く
+                    let shift = offset.truncatingRemainder(dividingBy: spacing)
+                    var y = (shift < 0 ? shift + spacing : shift) - spacing
+                    while y < size.height {
+                        context.fill(
+                            Path(CGRect(x: 12, y: y, width: size.width - 24, height: 2)),
+                            with: .color(.white.opacity(0.35))
+                        )
+                        y += spacing
+                    }
+                }
+                // 上下の端を薄くして、円筒が奥へ回り込んでいるように見せる
+                .mask(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .black, location: 0.25),
+                            .init(color: .black, location: 0.75),
+                            .init(color: .clear, location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .allowsHitTesting(false)
+            }
+            .frame(width: width, height: height)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                    .onChanged { value in
+                        let y = Float(value.location.y)
+                        if !touching {
+                            touching = true
+                            controller.stripBegin(y: y)
+                        } else {
+                            controller.stripMove(y: y)
+                            offset = Double(controller.stripOffset)
+                        }
+                    }
+                    .onEnded { _ in
+                        touching = false
+                        controller.stripEnd()
+                    }
+            )
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct KnobView: View {
     let controller: Controller
     let label: String
