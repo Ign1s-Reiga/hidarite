@@ -1,0 +1,42 @@
+# XcodeGen の設定。`xcodegen generate` で HidariteApp.xcodeproj を作る（.xcodeproj はリポジトリに入れない）。
+# 先に `./gradlew :shared:linkReleaseFrameworkIosArm64` で Kotlin の framework を作っておくこと。
+name: HidariteApp
+options:
+  bundleIdPrefix: net.reiga7953
+  deploymentTarget:
+    iOS: "26.0"
+targets:
+  HidariteApp:
+    type: application
+    platform: iOS
+    sources:
+      - HidariteApp
+    dependencies:
+      # 静的 framework なので、アプリに埋め込まずにリンクだけする
+      - framework: ../shared/build/bin/iosArm64/releaseFramework/HidariteShared.framework
+        embed: false
+    info:
+      path: HidariteApp/Info.plist
+      properties:
+        CFBundleDisplayName: hidarite
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: 同じネットワークの PC に操作を送るために使います
+        NSAppTransportSecurity:
+          # LAN 内の ws:// への接続を許可する
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.reiga7953.hidarite
+        PRODUCT_NAME: HidariteApp
+        # iPad だけ
+        TARGETED_DEVICE_FAMILY: "2"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+    scheme: {}

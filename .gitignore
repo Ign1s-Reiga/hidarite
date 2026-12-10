@@ -12,3 +12,7 @@ hidarite.properties
 iosApp/**/xcuserdata/
 iosApp/**/DerivedData/
 *.xcworkspace/xcuserdata/
+
+# XcodeGen が作るもの
+iosApp/*.xcodeproj/
+iosApp/HidariteApp/Info.plist

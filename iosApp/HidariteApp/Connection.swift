@@ -1,4 +1,3 @@
-// 下書き: Mac の Xcode でまだビルドしていない
 import Foundation
 
 /// 受信アプリへの WebSocket。切れたら 1 秒後に張り直す。

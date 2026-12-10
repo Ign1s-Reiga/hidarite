@@ -1,4 +1,3 @@
-// 下書き: Mac の Xcode でまだビルドしていない
 import SwiftUI
 import HidariteShared
 

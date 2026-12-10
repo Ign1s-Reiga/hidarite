@@ -6,7 +6,7 @@ iPad を、液タブ用の左手デバイスにするためのアプリです。
 - PC 側の受信アプリが、それを疑似タッチやキー入力に変えて描画ソフトに流す
 
 ```
-iPad（Safari の Web 版 / 将来は SwiftUI アプリ）
+iPad（Safari の Web 版 / SwiftUI アプリ）
    │  WebSocket（同じ Wi-Fi 内、URL のトークンで認証）
    ▼
 Windows の受信アプリ（receiver）── SendInput ──▶ 描画ソフト
@@ -19,7 +19,7 @@ Windows の受信アプリ（receiver）── SendInput ──▶ 描画ソフ�
 | `shared` | プロトコル、ジェスチャー判定、ボタン配置、`Controller`（Kotlin Multiplatform） | どこでも |
 | `web` | Web 版の試作（Kotlin/JS）。受信アプリが配信する | iPad の Safari |
 | `receiver` | 受信アプリ（Kotlin/JVM + Ktor + JNA）。Web 版を jar に同梱 | Windows |
-| `iosApp` | SwiftUI 版の下書き（Liquid Glass）。Mac の Xcode でビルドする | iPad |
+| `iosApp` | SwiftUI 版（Liquid Glass）。GitHub Actions でビルドする | iPad |
 
 > **注意:** このコードはまだ一度もビルドしていません（作成した環境から Maven Central に届かなかったため）。
 > 最初のビルドで依存バージョンやコンパイルエラーの修正が要るかもしれません。
@@ -86,6 +86,11 @@ PC の IP アドレスや受信アプリのポートが変わったときは、Q
 - QR コードのページは URL にトークンが入るので、受信アプリを動かしている PC からしか開けません。
 - 自動でブラウザを開かないようにするには、`hidarite.properties` に `qr.open=false` を書きます。
 - QR コードを使わずに、コンソールに出る URL を Safari で直接開いても同じです。
+
+### 5. iPad アプリを使う（任意）
+
+Safari の Web 版の代わりに、SwiftUI 版の iPad アプリも使えます。
+GitHub Actions でビルドした ipa を、Windows から Sideloadly などで入れます。詳しくは [`iosApp/README.md`](iosApp/README.md) を見てください。
 
 ### WSL2 の中で動かして試す
 
@@ -169,4 +174,4 @@ Web 版では右上の「設定」から変えられ、値は iPad の Safari（
 - [ ] 実機で操作感を詰める（遊びの量、ズームの段の細かさ）
 - [ ] ボタン配置を iPad 側で編集・保存できるようにする
 - [ ] 描画ソフトごとのプロファイル切り替え
-- [ ] SwiftUI 版（`iosApp`）を Mac でビルドする
+- [ ] iPad アプリで QR コードを読み取って接続できるようにする

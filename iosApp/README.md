@@ -1,39 +1,51 @@
-# iosApp（下書き）
+# iosApp（iPad アプリ）
 
-ここにある Swift ファイルは **まだ Xcode でビルドしていない下書き** です。
-Mac で Xcode のプロジェクトを作ってから、このフォルダのファイルを追加してください。
+SwiftUI 版の iPad アプリです。画面は SwiftUI（Liquid Glass）で作り、ジェスチャー判定・ボタン配置・プロトコルは
+`shared` モジュール（Kotlin）を静的 framework（`HidariteShared`）にして Web 版と同じものを使います。
 
 ## 構成
 
 | ファイル | 役割 |
 |---|---|
-| `HidariteApp.swift` | エントリポイント |
-| `ContentView.swift` | 画面全体。ボタン群とタッチ面を Liquid Glass（`glassEffect`）で並べる |
-| `TouchSurface.swift` | UIKit で生のタッチ点を受け、Kotlin の `Controller` に渡す |
-| `Connection.swift` | 受信アプリへの WebSocket（`URLSessionWebSocketTask`） |
+| `project.yml` | XcodeGen の設定。ここから `HidariteApp.xcodeproj` を作る（`.xcodeproj` はリポジトリに入れない） |
+| `HidariteApp/HidariteApp.swift` | エントリポイント |
+| `HidariteApp/ContentView.swift` | 画面全体。ボタン群・つまみ・帯・タッチ面を Liquid Glass（`glassEffect`）で並べる |
+| `HidariteApp/TouchSurface.swift` | UIKit で生のタッチ点を受け、Kotlin の `Controller` に渡す |
+| `HidariteApp/Connection.swift` | 受信アプリへの WebSocket（`URLSessionWebSocketTask`） |
+| `HidariteApp/Assets.xcassets` | アプリのアイコン（`web/src/jsMain/resources/icon.svg` から書き出したもの） |
 
-ジェスチャー判定・ボタン配置・プロトコルは `shared` モジュール（Kotlin）にあり、Web 版と同じものを使います。
+## ビルド（GitHub Actions）
 
-## Xcode プロジェクトの作り方
+Mac がなくてもビルドできるように、GitHub Actions の macOS 26（Xcode 26）でビルドしています（`.github/workflows/ios.yml`）。
 
-1. Xcode で「iOS → App」を新規作成する。保存先はこの `iosApp/`、名前は `HidariteApp`、Interface は SwiftUI。
-2. 自動で作られた `ContentView.swift` と `HidariteAppApp.swift` を消し、このフォルダの 4 ファイルをプロジェクトに追加する。
-3. Kotlin の framework をビルドする Run Script を足す（Build Phases の一番上、「Compile Sources」より前）:
+1. `main` に push すると（`iosApp` か `shared` などを変えたとき）、署名なしの `hidarite.ipa` が作られます。
+   Actions のページの「iOS」から「Run workflow」で手動でも動かせます。
+2. 終わった実行結果のページの下にある Artifacts から `hidarite-ipa` をダウンロードして展開します。
 
-   ```sh
-   cd "$SRCROOT/.."
-   ./gradlew :shared:embedAndSignAppleFrameworkForXcode
-   ```
+## iPad に入れる（Windows から）
 
-4. Build Settings を設定する:
-   - `ENABLE_USER_SCRIPT_SANDBOXING` = `NO`（上の Run Script が Gradle を動かせるように）
-   - Framework Search Paths に `$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)`
-   - Other Linker Flags に `-framework HidariteShared`
-   - iOS Deployment Target は 26.0（`glassEffect` を使うため）
-5. Info.plist に追加する:
-   - `NSLocalNetworkUsageDescription` … 「同じネットワークの PC に操作を送るために使います」など
-   - `NSAppTransportSecurity` → `NSAllowsLocalNetworking` = `YES`（LAN 内の `ws://` を許可する）
+署名なしの ipa はそのままでは入らないので、Apple ID で署名して入れます。
 
-## サイドロード
+1. Windows に [Sideloadly](https://sideloadly.io/) を入れ、iPad を USB でつなぐ。
+2. Sideloadly に `hidarite.ipa` を入れ、Apple ID を指定してインストールする。
+3. iPad で「設定」→「一般」→「VPN とデバイス管理」から、自分の Apple ID の開発元を信頼する。
+4. 初めてのときは「設定」→「プライバシーとセキュリティ」→「デベロッパモード」をオンにする（再起動が要る）。
 
-Mac が手元にあれば、Xcode から実機に直接入れるのが一番簡単です（無料の Apple ID だと 7 日で期限切れ）。
+無料の Apple ID で署名したアプリは 7 日で開けなくなるので、そのたびに入れ直してください。
+
+## 使い方
+
+1. 上のバーに、PC の IP アドレス・ポート・トークンを入れて「接続」を押す。
+   トークンは、受信アプリのコンソールや QR コードのページに出る URL の `t=` のあとの文字列です。
+2. 初めて接続するときに「ローカルネットワーク上のデバイスの検出と接続」を聞かれるので、許可する。
+
+## Mac でビルドする場合
+
+```sh
+./gradlew :shared:linkReleaseFrameworkIosArm64
+brew install xcodegen
+cd iosApp && xcodegen generate && open HidariteApp.xcodeproj
+```
+
+Xcode で Signing の Team を自分の Apple ID にすれば、そのまま iPad に入れられます。
+`shared` を変えたときは、最初の Gradle のコマンドをもう一度実行してください。
