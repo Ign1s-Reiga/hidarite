@@ -10,6 +10,7 @@ import net.reiga7953.hidarite.layout.ButtonSpec
 import net.reiga7953.hidarite.layout.KnobBinding
 import net.reiga7953.hidarite.layout.Layout
 import net.reiga7953.hidarite.layout.Layouts
+import net.reiga7953.hidarite.layout.StripBinding
 import net.reiga7953.hidarite.protocol.KeyAction
 import net.reiga7953.hidarite.protocol.Message
 import net.reiga7953.hidarite.protocol.PROTOCOL_VERSION
@@ -55,6 +56,15 @@ class Controller(
     /** つまみの見た目の角度（度、時計回りが正）。起動してからの合計なので、表示の回転にそのまま使える。 */
     var knobAngleDeg: Float = 0f
         private set
+
+    val strip: StripBinding? get() = layout.strip
+
+    /** 帯の見た目のずれ（ポイント、下へなぞると正）。起動してからの合計なので、模様をずらすのにそのまま使える。 */
+    var stripOffset: Float = 0f
+        private set
+
+    private var stripLastY: Float? = null
+    private var stripAccumulated = 0f
 
     fun connected() = emit(Message.Hello(PROTOCOL_VERSION))
 
@@ -115,6 +125,36 @@ class Controller(
     fun knobEnd() {
         knobLastAngle = null
         knobAccumulated = 0f
+    }
+
+    /** 帯に指が触れた。y は帯の中での位置（下向きが正）。 */
+    fun stripBegin(y: Float) {
+        stripLastY = y
+        stripAccumulated = 0f
+    }
+
+    /** 帯の上で指が動いた。 */
+    fun stripMove(y: Float) {
+        val binding = layout.strip ?: return
+        val last = stripLastY ?: return
+        stripLastY = y
+        val dy = y - last
+        stripOffset += dy
+        // 上へなぞったときを正にする
+        stripAccumulated -= dy
+        while (stripAccumulated >= binding.stepPx) {
+            emit(Message.Key(binding.up, KeyAction.TAP))
+            stripAccumulated -= binding.stepPx
+        }
+        while (stripAccumulated <= -binding.stepPx) {
+            emit(Message.Key(binding.down, KeyAction.TAP))
+            stripAccumulated += binding.stepPx
+        }
+    }
+
+    fun stripEnd() {
+        stripLastY = null
+        stripAccumulated = 0f
     }
 
     /** アプリが裏に回ったときなどに呼ぶ。押しっぱなしのキーが残らないようにする。 */

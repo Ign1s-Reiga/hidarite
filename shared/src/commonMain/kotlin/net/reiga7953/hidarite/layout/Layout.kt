@@ -35,12 +35,24 @@ data class KnobBinding(
     val negative: String,
 )
 
+/** 縦になぞる帯（スクロールホイールの代わり）。なぞった距離を、一定距離ごとのキー入力に変える。 */
+data class StripBinding(
+    val label: String,
+    /** この距離（ポイント）だけなぞるごとに 1 回キーを送る。 */
+    val stepPx: Float,
+    /** 上へなぞったときのキー。 */
+    val up: String,
+    /** 下へなぞったときのキー。 */
+    val down: String,
+)
+
 data class Layout(
     val buttons: List<ButtonSpec>,
     /** 何本指タップで何を送るか。 */
     val tapBindings: Map<Int, String>,
     val drag: DragBinding?,
     val knob: KnobBinding? = null,
+    val strip: StripBinding? = null,
 )
 
 object Layouts {
@@ -72,6 +84,13 @@ object Layouts {
             stepDeg = 10f,
             positive = "]",
             negative = "[",
+        ),
+        // レイヤーパレットの並びと同じく、上へなぞると上のレイヤー
+        strip = StripBinding(
+            label = "レイヤー",
+            stepPx = 28f,
+            up = "alt+]",
+            down = "alt+[",
         ),
     )
 }

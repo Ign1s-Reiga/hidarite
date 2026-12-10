@@ -7,6 +7,7 @@ import net.reiga7953.hidarite.layout.ButtonSpec
 import net.reiga7953.hidarite.layout.DragBinding
 import net.reiga7953.hidarite.layout.KnobBinding
 import net.reiga7953.hidarite.layout.Layout
+import net.reiga7953.hidarite.layout.StripBinding
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -86,6 +87,22 @@ class ControllerTest {
 
         assertEquals(listOf("key tap ]", "key tap ]", "key tap [", "key tap ["), out)
         assertTrue(abs(controller.knobAngleDeg - (-10f)) < 0.01f, "angle = ${controller.knobAngleDeg}")
+    }
+
+    @Test
+    fun stripIsQuantizedIntoKeyTaps() {
+        val stripLayout = layout.copy(strip = StripBinding("レイヤー", stepPx = 20f, up = "alt+]", down = "alt+["))
+        val out = mutableListOf<String>()
+        val controller = Controller(stripLayout, GestureConfig()) { out += it }
+        controller.stripBegin(100f)
+        controller.stripMove(75f) // 上へ 25 → 上 1 回、5 残る
+        controller.stripMove(60f) // 上へ 15 → 20 → 上 1 回、0 残る
+        controller.stripMove(105f) // 下へ 45 → 下 2 回、-5 残る
+        controller.stripEnd()
+        controller.stripMove(0f) // 離したあとは無視
+
+        assertEquals(listOf("key tap alt+]", "key tap alt+]", "key tap alt+[", "key tap alt+["), out)
+        assertTrue(abs(controller.stripOffset - 5f) < 0.01f, "offset = ${controller.stripOffset}")
     }
 
     /** 2 本指を、中心 (150, 150)・半径 50 の円の上で from 度から to 度まで 1 度ずつ回す。 */
