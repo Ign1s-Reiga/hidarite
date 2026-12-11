@@ -7,6 +7,8 @@ final class Connection: ObservableObject {
 
     @Published private(set) var state: State = .idle
     var onOpen: () -> Void = {}
+    /// PC から 1 行届いたとき
+    var onMessage: (String) -> Void = { _ in }
 
     private var task: URLSessionWebSocketTask?
     private var url: URL?
@@ -53,7 +55,9 @@ final class Connection: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 switch result {
-                case .success: self.receiveLoop(task)
+                case .success(let message):
+                    if case .string(let text) = message { self.onMessage(text) }
+                    self.receiveLoop(task)
                 case .failure: self.reconnectLater()
                 }
             }

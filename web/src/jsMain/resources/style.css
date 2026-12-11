@@ -47,6 +47,13 @@ body {
   color: var(--muted);
 }
 
+.bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#profile,
 #settings-open {
   font: inherit;
   font-size: 13px;

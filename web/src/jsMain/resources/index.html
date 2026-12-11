@@ -18,7 +18,11 @@
 <body>
   <header id="bar">
     <span id="status" data-state="connecting">接続中…</span>
-    <button id="settings-open" type="button" aria-label="設定">設定</button>
+    <div class="bar-actions">
+      <!-- プロファイル。PC から届くまでは隠しておく -->
+      <select id="profile" aria-label="プロファイル" hidden></select>
+      <button id="settings-open" type="button" aria-label="設定">設定</button>
+    </div>
   </header>
   <main>
     <aside id="controls">

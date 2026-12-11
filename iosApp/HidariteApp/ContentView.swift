@@ -15,6 +15,10 @@ struct ContentView: View {
     @AppStorage("touchGestures") private var touchGestures = ClientSettings.companion.DEFAULT_TOUCH_GESTURES
     @State private var showSettings = false
     @State private var showScanner = false
+    /// PC から届いたプロファイルの状態
+    @State private var profiles: ServerMessageProfiles?
+    /// 割り当てが変わるたびに増やして、ボタンなどを作り直す
+    @State private var layoutVersion = 0
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -35,6 +39,7 @@ struct ContentView: View {
                             }
                         }
                     }
+                    .id(layoutVersion)
                     .frame(maxWidth: 320)
                     TouchSurface(controller: controller)
                         .glassEffect(.regular, in: .rect(cornerRadius: 28))
@@ -50,6 +55,8 @@ struct ContentView: View {
                 token: $token,
                 onConnect: { connection.connect(host: host, port: port, token: token) },
                 onScanQR: { showScanner = true },
+                profiles: profiles,
+                onSelectProfile: { name in controller?.selectProfile(name: name) },
                 onOpenSettings: { showSettings = true }
             )
         }
@@ -70,6 +77,15 @@ struct ContentView: View {
             }
             controller.settings = currentSettings
             connection.onOpen = { controller.connected() }
+            // PC から今のプロファイルが届いたら、その割り当てで画面を作り直す
+            connection.onMessage = { line in
+                guard let state = ServerMessages.shared.decode(line: line) as? ServerMessageProfiles else { return }
+                if state.current.layout != controller.layout {
+                    controller.applyLayout(next: state.current.layout)
+                    layoutVersion += 1
+                }
+                profiles = state
+            }
             self.controller = controller
             if token.isEmpty {
                 // まだ一度もつないでいないなら、まず QR コードを読んでもらう
@@ -269,6 +285,8 @@ private struct StatusBar: View {
     @Binding var token: String
     let onConnect: () -> Void
     let onScanQR: () -> Void
+    let profiles: ServerMessageProfiles?
+    let onSelectProfile: (String?) -> Void
     let onOpenSettings: () -> Void
 
     var body: some View {
@@ -287,6 +305,23 @@ private struct StatusBar: View {
             Button("QR コード", systemImage: "qrcode.viewfinder", action: onScanQR)
                 .buttonStyle(.glass)
             Spacer()
+            if let profiles {
+                // 先頭の「自動」は、前面のアプリに合わせて切り替える
+                Picker(
+                    "プロファイル",
+                    selection: Binding(
+                        get: { profiles.auto ? "" : profiles.current.name },
+                        set: { onSelectProfile($0.isEmpty ? nil : $0) }
+                    )
+                ) {
+                    Text("自動（\(profiles.current.name)）").tag("")
+                    ForEach(profiles.names, id: \.self) { name in
+                        Text(name).tag(name)
+                    }
+                }
+                .pickerStyle(.menu)
+                .buttonStyle(.glass)
+            }
             Button("設定", systemImage: "gearshape", action: onOpenSettings)
                 .buttonStyle(.glass)
         }

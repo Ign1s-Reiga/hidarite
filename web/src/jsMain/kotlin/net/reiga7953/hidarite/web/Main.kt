@@ -5,9 +5,13 @@ import kotlinx.browser.window
 import net.reiga7953.hidarite.ClientSettings
 import net.reiga7953.hidarite.Controller
 import net.reiga7953.hidarite.layout.ButtonMode
+import net.reiga7953.hidarite.protocol.ServerMessage
+import net.reiga7953.hidarite.protocol.ServerMessages
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
+import org.w3c.dom.HTMLOptionElement
+import org.w3c.dom.HTMLSelectElement
 import org.w3c.dom.WebSocket
 import org.w3c.dom.events.Event
 import org.w3c.dom.pointerevents.PointerEvent
@@ -29,9 +33,23 @@ fun main() {
     val controller = Controller { line -> connection.send(line) }
     connection.onOpen = { controller.connected() }
 
-    setUpButtons(controller)
+    val profilePicker = setUpProfilePicker(controller)
+    // PC から今のプロファイルが届いたら、その割り当てで画面を作り直す
+    connection.onMessage = { line ->
+        when (val message = ServerMessages.decode(line)) {
+            is ServerMessage.Profiles -> {
+                val changed = message.current.layout != controller.layout
+                controller.applyLayout(message.current.layout)
+                if (changed) renderLayout(controller)
+                profilePicker(message)
+            }
+            null -> Unit
+        }
+    }
+
     setUpKnob(controller)
     setUpStrip(controller)
+    renderLayout(controller)
     setUpSurface(controller)
     setUpSettings(controller)
     blockSafariGestures()
@@ -44,8 +62,50 @@ fun main() {
     connection.connect()
 }
 
-private fun setUpButtons(controller: Controller) {
+/** 今の割り当てで、ボタンを作り直し、つまみと帯の名前と表示を合わせる。 */
+private fun renderLayout(controller: Controller) {
+    renderButtons(controller)
+
+    val knob = controller.knob
+    (document.getElementById("knob-area") as HTMLElement).style.display = if (knob == null) "none" else ""
+    (document.getElementById("knob-label") as HTMLElement).textContent = knob?.label ?: ""
+
+    val strip = controller.strip
+    (document.getElementById("strip-area") as HTMLElement).style.display = if (strip == null) "none" else ""
+    (document.getElementById("strip-label") as HTMLElement).textContent = strip?.label ?: ""
+}
+
+/**
+ * 上のバーのプロファイルの選択肢。返り値に PC から届いた状態を渡すと、選択肢と選ばれているものを合わせる。
+ * 先頭の「自動」は、前面のアプリに合わせて切り替える。
+ */
+private fun setUpProfilePicker(controller: Controller): (ServerMessage.Profiles) -> Unit {
+    val select = document.getElementById("profile") as HTMLSelectElement
+    select.addEventListener("change", {
+        controller.selectProfile(select.value.takeIf { it.isNotEmpty() })
+    })
+    return { state ->
+        // 選択肢の作り直しで、選んでいる途中の表示が飛ばないよう、変わったときだけ作り直す
+        val autoLabel = "自動（${state.current.name}）"
+        val labels = listOf(autoLabel) + state.names
+        val current = (0 until select.options.length).map { (select.options.item(it) as HTMLOptionElement).text }
+        if (current != labels) {
+            select.innerHTML = ""
+            labels.forEachIndexed { i, label ->
+                val option = document.createElement("option") as HTMLOptionElement
+                option.text = label
+                option.value = if (i == 0) "" else label
+                select.appendChild(option)
+            }
+        }
+        select.value = if (state.auto) "" else state.current.name
+        select.hidden = false
+    }
+}
+
+private fun renderButtons(controller: Controller) {
     val container = document.getElementById("buttons") as HTMLElement
+    container.innerHTML = ""
     controller.buttons.forEachIndexed { index, spec ->
         val el = document.createElement("div") as HTMLElement
         el.className = "key"
@@ -69,15 +129,8 @@ private fun setUpButtons(controller: Controller) {
     }
 }
 
+/** つまみの操作を受ける。名前と表示する・しないは [renderLayout] で合わせる。 */
 private fun setUpKnob(controller: Controller) {
-    val area = document.getElementById("knob-area") as HTMLElement
-    val binding = controller.knob
-    if (binding == null) {
-        area.style.display = "none"
-        return
-    }
-    (document.getElementById("knob-label") as HTMLElement).textContent = binding.label
-
     val knob = document.getElementById("knob") as HTMLElement
     val face = document.getElementById("knob-face") as HTMLElement
     var activePointer: Int? = null
@@ -134,15 +187,8 @@ private fun setUpKnob(controller: Controller) {
     knob.addEventListener("pointercancel", release)
 }
 
+/** 帯の操作を受ける。名前と表示する・しないは [renderLayout] で合わせる。 */
 private fun setUpStrip(controller: Controller) {
-    val area = document.getElementById("strip-area") as HTMLElement
-    val binding = controller.strip
-    if (binding == null) {
-        area.style.display = "none"
-        return
-    }
-    (document.getElementById("strip-label") as HTMLElement).textContent = binding.label
-
     val strip = document.getElementById("strip") as HTMLElement
     val face = document.getElementById("strip-face") as HTMLElement
     var activePointer: Int? = null
@@ -410,6 +456,7 @@ private class Connection(
     enum class State { CONNECTING, OPEN, CLOSED }
 
     var onOpen: () -> Unit = {}
+    var onMessage: (String) -> Unit = {}
     private var socket: WebSocket? = null
 
     fun connect() {
@@ -418,6 +465,9 @@ private class Connection(
         ws.onopen = {
             onState(State.OPEN)
             onOpen()
+        }
+        ws.onmessage = { event ->
+            (event.data as? String)?.let(onMessage)
         }
         ws.onclose = {
             onState(State.CLOSED)
