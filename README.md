@@ -32,6 +32,13 @@ Windows の受信アプリ（receiver）── SendInput ──▶ 描画ソフ�
 
 ## 使い方
 
+ビルド済みのものは [Releases](https://github.com/Ign1s-Reiga/hidarite/releases) にあります。
+
+- `hidarite-vX.Y.Z-receiver.jar`: 受信アプリ（Web 版入り）。「3. 受信アプリを起動する」から始めてください
+- `hidarite-vX.Y.Z-ios-unsigned.ipa`: iPad アプリ（署名なし）。入れ方は [`iosApp/README.md`](iosApp/README.md) を見てください
+
+自分でビルドするときは、次の 1 と 2 を行います。
+
 ### 1. テストを回す（WSL2）
 
 ```sh
@@ -57,7 +64,7 @@ Web 版は npm パッケージを使っていないので、webpack を通さず
 
 ### 3. 受信アプリを起動する（Windows）
 
-jar を Windows 側の好きなフォルダにコピーして、PowerShell で:
+jar（Releases からダウンロードしたものは `hidarite-vX.Y.Z-receiver.jar`）を Windows 側の好きなフォルダにコピーして、PowerShell で:
 
 ```powershell
 java -jar receiver-all.jar
@@ -90,7 +97,7 @@ PC の IP アドレスや受信アプリのポートが変わったときは、Q
 ### 5. iPad アプリを使う（任意）
 
 Safari の Web 版の代わりに、SwiftUI 版の iPad アプリも使えます。
-GitHub Actions でビルドした ipa を、Windows から Sideloadly などで入れます。
+Releases の ipa を、Windows から Sideloadly などで入れます。
 アプリでも、受信アプリの QR コードを読み取ればそのまま接続できます。詳しくは [`iosApp/README.md`](iosApp/README.md) を見てください。
 
 ### WSL2 の中で動かして試す

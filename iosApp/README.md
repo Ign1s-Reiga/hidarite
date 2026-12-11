@@ -17,18 +17,17 @@ SwiftUI 版の iPad アプリです。画面は SwiftUI（Liquid Glass）で作�
 
 ## ビルド（GitHub Actions）
 
-Mac がなくてもビルドできるように、GitHub Actions の macOS 26（Xcode 26）でビルドしています（`.github/workflows/ios.yml`）。
+Mac がなくてもビルドできるように、GitHub Actions の macOS 26（Xcode 26）でビルドしています（`.github/workflows/build.yml`）。
 
-1. `main` に push すると（`iosApp` か `shared` などを変えたとき）、署名なしの `hidarite.ipa` が作られます。
-   Actions のページの「iOS」から「Run workflow」で手動でも動かせます。
-2. 終わった実行結果のページの下にある Artifacts から `hidarite-ipa` をダウンロードして展開します。
+- `v*` のタグを push すると、署名なしの ipa（`hidarite-vX.Y.Z-ios-unsigned.ipa`）が [Releases](https://github.com/Ign1s-Reiga/hidarite/releases) に公開されます。ふだんはこれを使ってください。
+- `main` への push のたびにもビルドされ、実行結果のページの Artifacts に `hidarite-ios-unsigned` として残ります（最新の変更を試したいとき向け）。
 
 ## iPad に入れる（Windows から）
 
 署名なしの ipa はそのままでは入らないので、Apple ID で署名して入れます。
 
 1. Windows に [Sideloadly](https://sideloadly.io/) を入れ、iPad を USB でつなぐ。
-2. Sideloadly に `hidarite.ipa` を入れ、Apple ID を指定してインストールする。
+2. Sideloadly に ipa を入れ、Apple ID を指定してインストールする。
 3. iPad で「設定」→「一般」→「VPN とデバイス管理」から、自分の Apple ID の開発元を信頼する。
 4. 初めてのときは「設定」→「プライバシーとセキュリティ」→「デベロッパモード」をオンにする（再起動が要る）。
 
