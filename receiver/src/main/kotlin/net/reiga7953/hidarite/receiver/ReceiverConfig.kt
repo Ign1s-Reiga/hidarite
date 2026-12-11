@@ -110,6 +110,8 @@ data class ReceiverConfig(
      * 空ならどのアプリにも送る。
      */
     val targetApps: List<String> = DEFAULT_TARGET_APPS,
+    /** ボタンなどの割り当て（レイアウトのプロファイル）を保存するファイル。設定ファイルと同じフォルダに置く。 */
+    val layoutProfilesFile: File = File(DEFAULT_LAYOUT_PROFILES_FILE),
 ) {
     /** app は [targetApps] の要素（前面のアプリに合ったもの）。 */
     fun profileFor(app: String?): Profile = app?.let { profiles[it] } ?: fallbackProfile
@@ -118,6 +120,7 @@ data class ReceiverConfig(
         const val DEFAULT_PORT = 7953
         val DEFAULT_TARGET_APPS = listOf("clipstudiopaint", "ibispaint")
         private const val DEFAULT_FILE = "hidarite.properties"
+        private const val DEFAULT_LAYOUT_PROFILES_FILE = "hidarite-profiles.json"
 
         /**
          * `--config <path>` か、カレントディレクトリの hidarite.properties を読む。
@@ -131,7 +134,9 @@ data class ReceiverConfig(
 
             val token = props.getProperty("token")?.trim()?.takeIf { it.isNotEmpty() }
                 ?: generateToken().also { saveToken(file, it) }
-            return fromProperties(props, token)
+            return fromProperties(props, token).copy(
+                layoutProfilesFile = File(file.absoluteFile.parentFile, DEFAULT_LAYOUT_PROFILES_FILE),
+            )
         }
 
         internal fun fromProperties(props: Properties, token: String): ReceiverConfig {

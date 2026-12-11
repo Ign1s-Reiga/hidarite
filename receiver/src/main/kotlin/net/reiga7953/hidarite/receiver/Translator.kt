@@ -57,6 +57,8 @@ class Translator(
             is Message.Touch -> touch(message)
             Message.TouchEnd -> endTouch()
             Message.ReleaseAll -> releaseAll()
+            // プロファイルの切り替えは Server（ProfileSwitcher）で扱う
+            is Message.SelectProfile -> Unit
         }
     }
 

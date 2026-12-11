@@ -16,7 +16,12 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import net.reiga7953.hidarite.protocol.Message
+import net.reiga7953.hidarite.protocol.ServerMessage
 import net.reiga7953.hidarite.receiver.input.InputSink
 import java.net.InetAddress
 
@@ -26,13 +31,19 @@ import java.net.InetAddress
  *
  * /qr は接続用の QR コードのページ。トークンが見えてしまうので、この PC からのアクセスにだけ答える。
  *
- * @param currentProfile 今の前面のアプリに合ったプロファイルを返す
+ * つないでいる間は前面のアプリを見張り、使うレイアウトのプロファイルが変わったら iPad に送る。
+ *
+ * @param currentProfile 今の前面のアプリに合ったジェスチャーの送り方を返す
+ * @param layoutProfiles ボタンなどの割り当てをどれにするか決める
+ * @param foregroundApp 前面のアプリの実行ファイル名を返す（分からなければ null）
  * @param onReady 待ち受けを始めたときに呼ばれる
  */
 fun runServer(
     config: ReceiverConfig,
     sink: InputSink,
     currentProfile: () -> Profile,
+    layoutProfiles: LayoutProfileSwitcher,
+    foregroundApp: () -> String?,
     onReady: () -> Unit = {},
 ) {
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
@@ -46,6 +57,20 @@ fun runServer(
                     return@webSocket
                 }
                 val translator = Translator(currentProfile, sink, ::log)
+                // iPad でプロファイルが選ばれたら、次の見張りを待たずにすぐ送る
+                val wake = Channel<Unit>(Channel.CONFLATED)
+                val watcher = launch {
+                    var last: ServerMessage.Profiles? = null
+                    while (isActive) {
+                        val state = layoutProfiles.state(foregroundApp())
+                        if (state != null && state != last) {
+                            if (state.current != last?.current) log("プロファイル: ${state.current.name}${if (state.auto) "（自動）" else "（固定）"}")
+                            outgoing.send(Frame.Text(state.encode()))
+                            last = state
+                        }
+                        withTimeoutOrNull(PROFILE_WATCH_INTERVAL_MS) { wake.receive() }
+                    }
+                }
                 try {
                     for (frame in incoming) {
                         if (frame !is Frame.Text) continue
@@ -55,9 +80,15 @@ fun runServer(
                             log("解釈できないメッセージ: $text")
                             continue
                         }
+                        if (message is Message.SelectProfile) {
+                            layoutProfiles.select(message.name)
+                            wake.trySend(Unit)
+                            continue
+                        }
                         synchronized(sink) { translator.handle(message) }
                     }
                 } finally {
+                    watcher.cancel()
                     synchronized(sink) { translator.releaseAll() }
                     log("iPad が切断しました")
                 }
@@ -78,6 +109,9 @@ fun runServer(
         }
     }.start(wait = true)
 }
+
+/** 前面のアプリを見に行く間隔。 */
+private const val PROFILE_WATCH_INTERVAL_MS = 300L
 
 private fun isLoopback(address: String): Boolean =
     runCatching { InetAddress.getByName(address).isLoopbackAddress }.getOrDefault(false)

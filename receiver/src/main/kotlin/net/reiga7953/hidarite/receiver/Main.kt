@@ -31,7 +31,9 @@ fun main(args: Array<String>) {
     val qrPage = "http://localhost:${config.port}/qr"
     // ジェスチャーの送り方は、今前面にあるアプリに合わせて切り替える
     val currentProfile = { config.profileFor(filter.match(probe.foregroundApp())) }
-    runServer(config, sink, currentProfile) {
+    // ボタンなどの割り当ても、前面のアプリに合わせて切り替える（iPad で固定もできる）
+    val layoutProfiles = LayoutProfileSwitcher(LayoutProfileStore(config.layoutProfilesFile, ::log))
+    runServer(config, sink, currentProfile, layoutProfiles, probe::foregroundApp) {
         log("接続用の QR コード: $qrPage")
         if (config.openQrOnStart) openInBrowser(qrPage)
     }
