@@ -31,8 +31,9 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            // プロファイル（ボタンなどの割り当て）を PC と iPad でやりとりし、PC に保存するのに使う
-            implementation(libs.kotlinx.serialization.json)
+            // プロファイル（ボタンなどの割り当て）を PC と iPad でやりとりし、PC に保存するのに使う。
+            // 割り当ての型がシリアライズ用の型を継いでいるので、使う側（web・receiver）からも見えるよう api にする
+            api(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
