@@ -14,6 +14,7 @@ struct ContentView: View {
     /// 2 本指の操作を疑似タッチで送るか（ClientSettings.touchGestures）
     @AppStorage("touchGestures") private var touchGestures = ClientSettings.companion.DEFAULT_TOUCH_GESTURES
     @State private var showSettings = false
+    @State private var showScanner = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
