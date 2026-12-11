@@ -218,4 +218,21 @@ class ControllerTest {
         assertTrue(totalX > 30.0, "totalX = $totalX")
         assertEquals("touch end", out.last())
     }
+
+    @Test
+    fun applyLayoutReleasesHeldKeysOfOldLayout() {
+        val out = mutableListOf<String>()
+        val controller = Controller(layout, GestureConfig()) { out += it }
+        val holdIndex = layout.buttons.indexOfFirst { it.mode == ButtonMode.HOLD }
+        controller.buttonDown(holdIndex)
+        val next = layout.copy(buttons = listOf(ButtonSpec("ペン", "p")))
+
+        controller.applyLayout(next)
+        controller.applyLayout(next) // 同じなら何もしない
+        controller.buttonUp(holdIndex) // 新しい割り当てには無いボタン
+
+        val held = layout.buttons[holdIndex].chord
+        assertEquals(listOf("key down $held", "key up $held"), out)
+        assertEquals(next, controller.layout)
+    }
 }

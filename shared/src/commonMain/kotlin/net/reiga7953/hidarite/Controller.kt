@@ -23,12 +23,16 @@ import kotlin.math.hypot
  * 送信そのものは呼び出し側（Web なら WebSocket、iOS なら URLSessionWebSocketTask）に任せる。
  */
 class Controller(
-    private val layout: Layout,
+    initialLayout: Layout,
     private val gestureConfig: GestureConfig,
     private val send: (String) -> Unit,
 ) {
     /** Swift からは既定引数が使えないので、既定値だけで作るコンストラクタを用意しておく。 */
     constructor(send: (String) -> Unit) : this(Layouts.standard, GestureConfig(), send)
+
+    /** 今の割り当て。PC から届いたプロファイルに合わせて [applyLayout] で差し替える。 */
+    var layout: Layout = initialLayout
+        private set
 
     private val recognizer = GestureRecognizer(configFor(ClientSettings()), ::onGesture)
     private val heldButtons = mutableSetOf<Int>()
@@ -67,6 +71,25 @@ class Controller(
     private var stripAccumulated = 0f
 
     fun connected() = emit(Message.Hello(PROTOCOL_VERSION))
+
+    /**
+     * 割り当てを差し替える。押しっぱなしのボタンは、差し替える前の割り当てのキーで離しておく。
+     * 同じ割り当てなら何もしない。
+     */
+    fun applyLayout(next: Layout) {
+        if (next == layout) return
+        for (index in heldButtons) {
+            layout.buttons.getOrNull(index)?.let { emit(Message.Key(it.chord, KeyAction.UP)) }
+        }
+        heldButtons.clear()
+        knobEnd()
+        stripEnd()
+        dragAccumulated = 0f
+        layout = next
+    }
+
+    /** プロファイルを手で選ぶ。null なら前面のアプリに合わせた自動の切り替えに戻す。 */
+    fun selectProfile(name: String?) = emit(Message.SelectProfile(name))
 
     fun pointerDown(id: Long, x: Float, y: Float, timeMs: Long) = recognizer.down(id, x, y, timeMs)
 

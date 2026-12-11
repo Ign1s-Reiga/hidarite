@@ -1,5 +1,8 @@
 package net.reiga7953.hidarite.layout
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class ButtonMode {
     /** 押した瞬間に 1 回送る。 */
     TAP,
@@ -8,15 +11,18 @@ enum class ButtonMode {
     HOLD,
 }
 
+@Serializable
 data class ButtonSpec(
     val label: String,
     val chord: String,
     val mode: ButtonMode = ButtonMode.TAP,
 )
 
+@Serializable
 enum class Axis { HORIZONTAL, VERTICAL }
 
 /** 1 本指ドラッグを、一定距離ごとのキー入力に変える（ブラシサイズの増減など）。 */
+@Serializable
 data class DragBinding(
     val axis: Axis,
     val stepPx: Float,
@@ -26,6 +32,7 @@ data class DragBinding(
 )
 
 /** つまみ（ダイヤル）。回した角度を、一定角度ごとのキー入力に変える。 */
+@Serializable
 data class KnobBinding(
     val label: String,
     /** この角度だけ回すごとに 1 回キーを送る。 */
@@ -36,6 +43,7 @@ data class KnobBinding(
 )
 
 /** 縦になぞる帯（スクロールホイールの代わり）。なぞった距離を、一定距離ごとのキー入力に変える。 */
+@Serializable
 data class StripBinding(
     val label: String,
     /** この距離（ポイント）だけなぞるごとに 1 回キーを送る。 */
@@ -46,11 +54,12 @@ data class StripBinding(
     val down: String,
 )
 
+@Serializable
 data class Layout(
     val buttons: List<ButtonSpec>,
     /** 何本指タップで何を送るか。 */
-    val tapBindings: Map<Int, String>,
-    val drag: DragBinding?,
+    val tapBindings: Map<Int, String> = emptyMap(),
+    val drag: DragBinding? = null,
     val knob: KnobBinding? = null,
     val strip: StripBinding? = null,
 )

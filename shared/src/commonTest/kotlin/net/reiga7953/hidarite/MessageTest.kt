@@ -21,6 +21,8 @@ class MessageTest {
             Message.PanEnd,
             Message.Touch(1.02, -0.5, 3.0, -1.5),
             Message.TouchEnd,
+            Message.SelectProfile("クリスタ （塗り）"),
+            Message.SelectProfile(null),
             Message.ReleaseAll,
         )
         for (m in messages) {
@@ -42,5 +44,7 @@ class MessageTest {
         assertNull(Message.decode("touch 1.0 0.0 1.0"))
         assertNull(Message.decode("touch 0 0 0 0"))
         assertNull(Message.decode("touch end now"))
+        assertNull(Message.decode("profile select "))
+        assertNull(Message.decode("profile"))
     }
 }

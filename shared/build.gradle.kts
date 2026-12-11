@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -29,6 +30,10 @@ kotlin {
     }
 
     sourceSets {
+        commonMain.dependencies {
+            // プロファイル（ボタンなどの割り当て）を PC と iPad でやりとりし、PC に保存するのに使う
+            implementation(libs.kotlinx.serialization.json)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }

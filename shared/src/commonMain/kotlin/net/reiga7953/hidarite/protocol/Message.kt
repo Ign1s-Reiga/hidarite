@@ -6,7 +6,7 @@ package net.reiga7953.hidarite.protocol
  * 1 メッセージ = 1 行のテキストで、空白区切り。依存ライブラリを増やさないために手書きしている。
  *
  * ```
- * hello 4
+ * hello 5
  * key tap ctrl+z
  * key down space
  * zoom 1.0234
@@ -15,15 +15,20 @@ package net.reiga7953.hidarite.protocol
  * pan end
  * touch 1.02 -0.5 3.0 -1.5
  * touch end
+ * profile select クリスタ
+ * profile auto
  * release
  * ```
+ *
+ * PC → iPad のメッセージは [ServerMessage] を参照。
  */
 /**
  * 2: 回転を「角度」ではなく「1 回分」で送るようにした（何度ごとに 1 回にするかはクライアント側で決める）。
  * 3: 移動を PC の画面のピクセル単位（クライアント側で速さを掛けたあと）にし、終わりを「pan end」で知らせるようにした。
  * 4: 2 本指の操作をそのまま疑似タッチとして送る「touch」を足した。
+ * 5: プロファイルを足した。PC から「profiles」で今の割り当てを送り、iPad は「profile」で手動で切り替える。
  */
-const val PROTOCOL_VERSION: Int = 4
+const val PROTOCOL_VERSION: Int = 5
 
 enum class KeyAction(val wire: String) {
     DOWN("down"),
@@ -67,6 +72,9 @@ sealed interface Message {
     /** 押しっぱなしのキーを全部離す。切断時や画面を離れたときに送る。 */
     data object ReleaseAll : Message
 
+    /** プロファイルを手で選ぶ。name が null なら、前面のアプリに合わせた自動の切り替えに戻す。名前には空白も入れられる。 */
+    data class SelectProfile(val name: String?) : Message
+
     fun encode(): String = when (this) {
         is Hello -> "hello $version"
         is Key -> "key ${action.wire} $chord"
@@ -77,12 +85,19 @@ sealed interface Message {
         is Touch -> "touch $scale $rotationDeg $dx $dy"
         TouchEnd -> "touch end"
         ReleaseAll -> "release"
+        is SelectProfile -> if (name == null) "profile auto" else "profile select $name"
     }
 
     companion object {
         /** 解釈できない行は null を返す。 */
         fun decode(line: String): Message? {
-            val parts = line.trim().split(' ').filter { it.isNotEmpty() }
+            // プロファイルの名前は空白を含められるので、空白で分ける前に読む
+            val trimmed = line.trim()
+            if (trimmed == "profile auto") return SelectProfile(null)
+            if (trimmed.startsWith("profile select ")) {
+                return trimmed.removePrefix("profile select ").trim().takeIf { it.isNotEmpty() }?.let { SelectProfile(it) }
+            }
+            val parts = trimmed.split(' ').filter { it.isNotEmpty() }
             if (parts.isEmpty()) return null
             return when (parts[0]) {
                 "hello" -> parts.getOrNull(1)?.toIntOrNull()?.let { Hello(it) }
