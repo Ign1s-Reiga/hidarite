@@ -310,7 +310,8 @@ private struct StatusBar: View {
                 Picker(
                     "プロファイル",
                     selection: Binding(
-                        get: { profiles.auto ? "" : profiles.current.name },
+                        // Kotlin の auto は C の予約語なので、Swift からは auto_ に見える
+                        get: { profiles.auto_ ? "" : profiles.current.name },
                         set: { onSelectProfile($0.isEmpty ? nil : $0) }
                     )
                 ) {
