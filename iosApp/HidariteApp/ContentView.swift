@@ -43,6 +43,14 @@ struct ContentView: View {
                     .frame(maxWidth: 320)
                     TouchSurface(controller: controller)
                         .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                        // Web 版と同じ操作の案内
+                        .overlay(alignment: .bottom) {
+                            Text("2本指: 拡大縮小・回転・移動 ／ 2本指タップ: 取り消し ／ 3本指タップ: やり直し")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .padding(.bottom, 16)
+                                .allowsHitTesting(false)
+                        }
                 }
                 .padding()
             }
