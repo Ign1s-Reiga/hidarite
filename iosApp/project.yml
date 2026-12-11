@@ -29,6 +29,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSLocalNetworkUsageDescription: 同じネットワークの PC に操作を送るために使います
+        NSCameraUsageDescription: PC に出ている接続用の QR コードを読み取るために使います
         NSAppTransportSecurity:
           # LAN 内の ws:// への接続を許可する
           NSAllowsLocalNetworking: true

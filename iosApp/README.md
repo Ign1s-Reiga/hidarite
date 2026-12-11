@@ -12,6 +12,7 @@ SwiftUI 版の iPad アプリです。画面は SwiftUI（Liquid Glass）で作�
 | `HidariteApp/ContentView.swift` | 画面全体。ボタン群・つまみ・帯・タッチ面を Liquid Glass（`glassEffect`）で並べる |
 | `HidariteApp/TouchSurface.swift` | UIKit で生のタッチ点を受け、Kotlin の `Controller` に渡す |
 | `HidariteApp/Connection.swift` | 受信アプリへの WebSocket（`URLSessionWebSocketTask`） |
+| `HidariteApp/QRScannerView.swift` | 受信アプリの QR コードをカメラで読み取る画面（VisionKit の `DataScannerViewController`） |
 | `HidariteApp/Assets.xcassets` | アプリのアイコン（`web/src/jsMain/resources/icon.svg` から書き出したもの） |
 
 ## ビルド（GitHub Actions）
@@ -35,9 +36,12 @@ Mac がなくてもビルドできるように、GitHub Actions の macOS 26（X
 
 ## 使い方
 
-1. 上のバーに、PC の IP アドレス・ポート・トークンを入れて「接続」を押す。
-   トークンは、受信アプリのコンソールや QR コードのページに出る URL の `t=` のあとの文字列です。
-2. 初めて接続するときに「ローカルネットワーク上のデバイスの検出と接続」を聞かれるので、許可する。
+1. 受信アプリを起動すると、PC のブラウザに接続用の QR コードが出る。
+2. iPad アプリの上のバーの「QR コード」を押して、その QR コードを写す（初めて起動したときは自動で読み取り画面が開く）。
+   Web 版と同じ QR コードで、読み取ると IP アドレス・ポート・トークンが入ってそのまま接続する。
+3. 初めてのときは、カメラと「ローカルネットワーク上のデバイスの検出と接続」の許可を聞かれるので、許可する。
+
+QR コードを使わずに、上のバーに IP アドレス・ポート・トークン（URL の `t=` のあとの文字列）を手で入れて「接続」を押しても同じです。
 
 ## Mac でビルドする場合
 

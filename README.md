@@ -90,7 +90,8 @@ PC の IP アドレスや受信アプリのポートが変わったときは、Q
 ### 5. iPad アプリを使う（任意）
 
 Safari の Web 版の代わりに、SwiftUI 版の iPad アプリも使えます。
-GitHub Actions でビルドした ipa を、Windows から Sideloadly などで入れます。詳しくは [`iosApp/README.md`](iosApp/README.md) を見てください。
+GitHub Actions でビルドした ipa を、Windows から Sideloadly などで入れます。
+アプリでも、受信アプリの QR コードを読み取ればそのまま接続できます。詳しくは [`iosApp/README.md`](iosApp/README.md) を見てください。
 
 ### WSL2 の中で動かして試す
 
@@ -174,4 +175,3 @@ Web 版では右上の「設定」から変えられ、値は iPad の Safari（
 - [ ] 実機で操作感を詰める（遊びの量、ズームの段の細かさ）
 - [ ] ボタン配置を iPad 側で編集・保存できるようにする
 - [ ] 描画ソフトごとのプロファイル切り替え
-- [ ] iPad アプリで QR コードを読み取って接続できるようにする

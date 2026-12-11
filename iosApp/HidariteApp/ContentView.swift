@@ -48,8 +48,17 @@ struct ContentView: View {
                 port: $port,
                 token: $token,
                 onConnect: { connection.connect(host: host, port: port, token: token) },
+                onScanQR: { showScanner = true },
                 onOpenSettings: { showSettings = true }
             )
+        }
+        .sheet(isPresented: $showScanner) {
+            QRScannerView { endpoint in
+                host = endpoint.host
+                port = Int(endpoint.port)
+                token = endpoint.token
+                connection.connect(host: host, port: port, token: token)
+            }
         }
         .sheet(isPresented: $showSettings) {
             SettingsView(rotateStepDeg: $rotateStepDeg, panSpeed: $panSpeed, touchGestures: $touchGestures)
@@ -61,7 +70,12 @@ struct ContentView: View {
             controller.settings = currentSettings
             connection.onOpen = { controller.connected() }
             self.controller = controller
-            if !token.isEmpty { connection.connect(host: host, port: port, token: token) }
+            if token.isEmpty {
+                // まだ一度もつないでいないなら、まず QR コードを読んでもらう
+                showScanner = true
+            } else {
+                connection.connect(host: host, port: port, token: token)
+            }
         }
         .onChange(of: rotateStepDeg) { _, _ in controller?.settings = currentSettings }
         .onChange(of: panSpeed) { _, _ in controller?.settings = currentSettings }
@@ -253,6 +267,7 @@ private struct StatusBar: View {
     @Binding var port: Int
     @Binding var token: String
     let onConnect: () -> Void
+    let onScanQR: () -> Void
     let onOpenSettings: () -> Void
 
     var body: some View {
@@ -267,6 +282,8 @@ private struct StatusBar: View {
             SecureField("トークン", text: $token)
                 .frame(width: 200)
             Button("接続", action: onConnect)
+                .buttonStyle(.glass)
+            Button("QR コード", systemImage: "qrcode.viewfinder", action: onScanQR)
                 .buttonStyle(.glass)
             Spacer()
             Button("設定", systemImage: "gearshape", action: onOpenSettings)
