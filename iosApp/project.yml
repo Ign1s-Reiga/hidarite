@@ -19,8 +19,8 @@ targets:
       path: HidariteApp/Info.plist
       properties:
         CFBundleDisplayName: hidarite
-        CFBundleShortVersionString: "1.0.1"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "1.1.0"
+        CFBundleVersion: "4"
         UILaunchScreen: {}
         # iPadOS 26 からは全画面の指定（UIRequiresFullScreen）が使えなくなるので、どの向きでも動かす
         UISupportedInterfaceOrientations~ipad:
