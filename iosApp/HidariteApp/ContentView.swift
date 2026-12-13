@@ -58,25 +58,21 @@ struct ContentView: View {
         .safeAreaInset(edge: .top) {
             StatusBar(
                 state: connection.state,
-                host: $host,
-                port: $port,
-                token: $token,
-                onConnect: { connection.connect(host: host, port: port, token: token) },
-                onScanQR: { showScanner = true },
                 profiles: profiles,
                 onOpenSettings: { showSettings = true }
             )
         }
         .sheet(isPresented: $showScanner) {
-            QRScannerView { endpoint in
-                host = endpoint.host
-                port = Int(endpoint.port)
-                token = endpoint.token
-                connection.connect(host: host, port: port, token: token)
-            }
+            QRScannerView(onScan: connect(to:))
         }
         .sheet(isPresented: $showSettings) {
             SettingsView(
+                state: connection.state,
+                host: $host,
+                port: $port,
+                token: $token,
+                onConnect: { connection.connect(host: host, port: port, token: token) },
+                onScan: connect(to:),
                 rotateStepDeg: $rotateStepDeg,
                 panSpeed: $panSpeed,
                 touchGestures: $touchGestures,
@@ -122,6 +118,16 @@ struct ContentView: View {
 }
 
 /// ボタン群。押している間を取りたいので Button ではなくジェスチャーで作る。
+extension ContentView {
+    /// QR コードから読んだ接続先を覚えて、つなぐ
+    fileprivate func connect(to endpoint: Endpoint) {
+        host = endpoint.host
+        port = Int(endpoint.port)
+        token = endpoint.token
+        connection.connect(host: host, port: port, token: token)
+    }
+}
+
 private struct ButtonPanel: View {
     let controller: Controller
 
@@ -293,29 +299,12 @@ private struct KnobView: View {
 
 private struct StatusBar: View {
     let state: Connection.State
-    @Binding var host: String
-    @Binding var port: Int
-    @Binding var token: String
-    let onConnect: () -> Void
-    let onScanQR: () -> Void
     let profiles: ServerMessageProfiles?
     let onOpenSettings: () -> Void
 
     var body: some View {
         HStack {
-            Circle()
-                .fill(state == .open ? .green : (state == .closed ? .red : .gray))
-                .frame(width: 10, height: 10)
-            TextField("PC の IP", text: $host)
-                .frame(width: 160)
-            TextField("ポート", value: $port, format: .number.grouping(.never))
-                .frame(width: 70)
-            SecureField("トークン", text: $token)
-                .frame(width: 200)
-            Button("接続", action: onConnect)
-                .buttonStyle(.glass)
-            Button("QR コード", systemImage: "qrcode.viewfinder", action: onScanQR)
-                .buttonStyle(.glass)
+            ConnectionLamp(state: state)
             Spacer()
             if let profiles {
                 // 今のプロファイル。選ぶのは設定画面から（Kotlin の auto は C の予約語なので、Swift からは auto_ に見える）
@@ -326,19 +315,50 @@ private struct StatusBar: View {
             Button("設定", systemImage: "gearshape", action: onOpenSettings)
                 .buttonStyle(.glass)
         }
-        .textFieldStyle(.roundedBorder)
         .padding(.horizontal)
+    }
+}
+
+/// 接続の状態を色付きの丸と文字で出す
+private struct ConnectionLamp: View {
+    let state: Connection.State
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(state == .open ? .green : (state == .closed ? .red : .gray))
+                .frame(width: 10, height: 10)
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var label: String {
+        switch state {
+        case .idle: "未接続"
+        case .connecting: "接続中…"
+        case .open: "接続済み"
+        case .closed: "切断（つなぎ直し中）"
+        }
     }
 }
 
 /// 設定画面。値は呼び出し側の @AppStorage（UserDefaults）に保存される。
 private struct SettingsView: View {
+    let state: Connection.State
+    @Binding var host: String
+    @Binding var port: Int
+    @Binding var token: String
+    let onConnect: () -> Void
+    let onScan: (Endpoint) -> Void
     @Binding var rotateStepDeg: Double
     @Binding var panSpeed: Double
     @Binding var touchGestures: Bool
     let profiles: ServerMessageProfiles?
     let onSelectProfile: (String?) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var showScanner = false
 
     private let rotateRange = Double(ClientSettings.companion.MIN_ROTATE_STEP_DEG)...Double(ClientSettings.companion.MAX_ROTATE_STEP_DEG)
     private let panRange = Double(ClientSettings.companion.MIN_PAN_SPEED)...Double(ClientSettings.companion.MAX_PAN_SPEED)
@@ -346,6 +366,22 @@ private struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    LabeledContent("状態") { ConnectionLamp(state: state) }
+                    Button("QR コードで接続", systemImage: "qrcode.viewfinder") { showScanner = true }
+                    TextField("PC の IP アドレス", text: $host)
+                        .keyboardType(.numbersAndPunctuation)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("ポート", value: $port, format: .number.grouping(.never))
+                        .keyboardType(.numberPad)
+                    SecureField("トークン", text: $token)
+                    Button("この内容で接続", action: onConnect)
+                } header: {
+                    Text("接続")
+                } footer: {
+                    Text("受信アプリを起動すると、PC のブラウザに接続用の QR コードが出ます。QR コードを使わないときは、その URL の IP アドレス・ポート・「t=」のあとのトークンを入れてください。")
+                }
                 Section {
                     if let profiles {
                         // 先頭の「自動」は、前面のアプリに合わせて切り替える
@@ -396,6 +432,9 @@ private struct SettingsView: View {
                 }
             }
             .navigationTitle("設定")
+            .sheet(isPresented: $showScanner) {
+                QRScannerView(onScan: onScan)
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("閉じる") { dismiss() }
