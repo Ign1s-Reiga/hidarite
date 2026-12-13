@@ -53,6 +53,11 @@ body {
   gap: 8px;
 }
 
+#profile-name {
+  font-size: 13px;
+  color: var(--muted);
+}
+
 #profile,
 #settings-open {
   font: inherit;

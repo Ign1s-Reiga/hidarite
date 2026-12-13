@@ -76,11 +76,12 @@ private fun renderLayout(controller: Controller) {
 }
 
 /**
- * 上のバーのプロファイルの選択肢。返り値に PC から届いた状態を渡すと、選択肢と選ばれているものを合わせる。
+ * 設定画面のプロファイルの選択肢と、上のバーの今のプロファイル名。返り値に PC から届いた状態を渡すと、選択肢と選ばれているものを合わせる。
  * 先頭の「自動」は、前面のアプリに合わせて切り替える。
  */
 private fun setUpProfilePicker(controller: Controller): (ServerMessage.Profiles) -> Unit {
     val select = document.getElementById("profile") as HTMLSelectElement
+    val currentName = document.getElementById("profile-name") as HTMLElement
     select.addEventListener("change", {
         controller.selectProfile(select.value.takeIf { it.isNotEmpty() })
     })
@@ -100,6 +101,7 @@ private fun setUpProfilePicker(controller: Controller): (ServerMessage.Profiles)
         }
         select.value = if (state.auto) "" else state.current.name
         select.hidden = false
+        currentName.textContent = if (state.auto) state.current.name else "${state.current.name}（固定）"
     }
 }
 

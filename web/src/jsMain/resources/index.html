@@ -19,8 +19,8 @@
   <header id="bar">
     <span id="status" data-state="connecting">接続中…</span>
     <div class="bar-actions">
-      <!-- プロファイル。PC から届くまでは隠しておく -->
-      <select id="profile" aria-label="プロファイル" hidden></select>
+      <!-- 今のプロファイル。選ぶのは設定画面から -->
+      <span id="profile-name"></span>
       <button id="settings-open" type="button" aria-label="設定">設定</button>
     </div>
   </header>
@@ -54,6 +54,13 @@
   <div id="settings" hidden>
     <div class="sheet" role="dialog" aria-labelledby="settings-title">
       <h2 id="settings-title">設定</h2>
+
+      <div class="field">
+        <label class="field-head" for="profile"><span>プロファイル</span></label>
+        <!-- PC から届くまでは隠しておく -->
+        <select id="profile" hidden></select>
+        <p class="note" id="profile-note">PC につながると選べます。「自動」は前面のアプリに合わせて切り替え、名前を選ぶとそのプロファイルに固定します。</p>
+      </div>
 
       <div class="field">
         <label class="field-head field-toggle">

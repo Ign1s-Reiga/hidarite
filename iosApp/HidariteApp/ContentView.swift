@@ -64,7 +64,6 @@ struct ContentView: View {
                 onConnect: { connection.connect(host: host, port: port, token: token) },
                 onScanQR: { showScanner = true },
                 profiles: profiles,
-                onSelectProfile: { name in controller?.selectProfile(name: name) },
                 onOpenSettings: { showSettings = true }
             )
         }
@@ -77,7 +76,13 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showSettings) {
-            SettingsView(rotateStepDeg: $rotateStepDeg, panSpeed: $panSpeed, touchGestures: $touchGestures)
+            SettingsView(
+                rotateStepDeg: $rotateStepDeg,
+                panSpeed: $panSpeed,
+                touchGestures: $touchGestures,
+                profiles: profiles,
+                onSelectProfile: { name in controller?.selectProfile(name: name) }
+            )
         }
         .onAppear {
             let controller = Controller { line in
@@ -294,7 +299,6 @@ private struct StatusBar: View {
     let onConnect: () -> Void
     let onScanQR: () -> Void
     let profiles: ServerMessageProfiles?
-    let onSelectProfile: (String?) -> Void
     let onOpenSettings: () -> Void
 
     var body: some View {
@@ -314,22 +318,10 @@ private struct StatusBar: View {
                 .buttonStyle(.glass)
             Spacer()
             if let profiles {
-                // 先頭の「自動」は、前面のアプリに合わせて切り替える
-                Picker(
-                    "プロファイル",
-                    selection: Binding(
-                        // Kotlin の auto は C の予約語なので、Swift からは auto_ に見える
-                        get: { profiles.auto_ ? "" : profiles.current.name },
-                        set: { onSelectProfile($0.isEmpty ? nil : $0) }
-                    )
-                ) {
-                    Text("自動（\(profiles.current.name)）").tag("")
-                    ForEach(profiles.names, id: \.self) { name in
-                        Text(name).tag(name)
-                    }
-                }
-                .pickerStyle(.menu)
-                .buttonStyle(.glass)
+                // 今のプロファイル。選ぶのは設定画面から（Kotlin の auto は C の予約語なので、Swift からは auto_ に見える）
+                Text(profiles.auto_ ? profiles.current.name : "\(profiles.current.name)（固定）")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
             Button("設定", systemImage: "gearshape", action: onOpenSettings)
                 .buttonStyle(.glass)
@@ -344,6 +336,8 @@ private struct SettingsView: View {
     @Binding var rotateStepDeg: Double
     @Binding var panSpeed: Double
     @Binding var touchGestures: Bool
+    let profiles: ServerMessageProfiles?
+    let onSelectProfile: (String?) -> Void
     @Environment(\.dismiss) private var dismiss
 
     private let rotateRange = Double(ClientSettings.companion.MIN_ROTATE_STEP_DEG)...Double(ClientSettings.companion.MAX_ROTATE_STEP_DEG)
@@ -352,6 +346,28 @@ private struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    if let profiles {
+                        // 先頭の「自動」は、前面のアプリに合わせて切り替える
+                        Picker(
+                            "プロファイル",
+                            selection: Binding(
+                                get: { profiles.auto_ ? "" : profiles.current.name },
+                                set: { onSelectProfile($0.isEmpty ? nil : $0) }
+                            )
+                        ) {
+                            Text("自動（\(profiles.current.name)）").tag("")
+                            ForEach(profiles.names, id: \.self) { name in
+                                Text(name).tag(name)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    } else {
+                        LabeledContent("プロファイル", value: "PC につながると選べます")
+                    }
+                } footer: {
+                    Text("「自動」は前面のアプリに合わせて切り替えます。名前を選ぶと、そのプロファイルに固定します。")
+                }
                 Section {
                     Toggle("2 本指の操作を疑似タッチで送る", isOn: $touchGestures)
                 } footer: {
