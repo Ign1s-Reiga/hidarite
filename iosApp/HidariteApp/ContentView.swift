@@ -106,7 +106,9 @@ struct ContentView: View {
         .onChange(of: rotateStepDeg) { _, _ in controller?.settings = currentSettings }
         .onChange(of: panSpeed) { _, _ in controller?.settings = currentSettings }
         .onChange(of: touchGestures) { _, _ in controller?.settings = currentSettings }
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // 開いている間は画面をスリープさせない
+            UIApplication.shared.isIdleTimerDisabled = phase == .active
             // 裏に回ったら押しっぱなしのキーを全部離す
             if phase != .active { controller?.releaseAll() }
         }

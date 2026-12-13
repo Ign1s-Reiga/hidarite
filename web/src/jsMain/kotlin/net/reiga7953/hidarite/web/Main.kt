@@ -53,6 +53,7 @@ fun main() {
     setUpSurface(controller)
     setUpSettings(controller)
     blockSafariGestures()
+    keepScreenAwake()
 
     // 裏に回ったときに押しっぱなしのキーが残らないようにする
     document.addEventListener("visibilitychange", {
@@ -403,6 +404,32 @@ private fun storageRemove(key: String) {
 }
 
 /** CSS の touch-action だけでは止まらない Safari 独自のピンチ・ダブルタップズームを止める。 */
+/**
+ * 開いている間は画面をスリープさせない（Screen Wake Lock API）。
+ * 裏に回ると自動で外れるので、表に戻ったときと触ったときに取り直す（Safari は操作のあとでないと取れないことがある）。
+ */
+private fun keepScreenAwake() {
+    val wakeLock = window.navigator.asDynamic().wakeLock ?: return
+    var sentinel: dynamic = null
+    var requesting = false
+    fun request() {
+        if (document.asDynamic().hidden == true || requesting) return
+        if (sentinel != null && sentinel.released != true) return
+        requesting = true
+        try {
+            wakeLock.request("screen").then(
+                { lock: dynamic -> sentinel = lock; requesting = false },
+                { _: dynamic -> requesting = false },
+            )
+        } catch (e: Throwable) {
+            requesting = false
+        }
+    }
+    request()
+    document.addEventListener("visibilitychange", { request() })
+    document.addEventListener("pointerdown", { request() })
+}
+
 private fun blockSafariGestures() {
     val options: dynamic = js("({ passive: false })")
     for (type in listOf("gesturestart", "gesturechange", "gestureend", "dblclick")) {
