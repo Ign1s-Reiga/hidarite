@@ -32,17 +32,20 @@ final class Connection: ObservableObject {
     private func open() {
         guard let url else { return }
         state = .connecting
+        // 前の接続が残っていれば閉じる（以降、古い接続からの知らせは無視する）
+        task?.cancel(with: .goingAway, reason: nil)
         let task = URLSession.shared.webSocketTask(with: url)
         self.task = task
         task.resume()
-        // URLSessionWebSocketTask には「開いた」通知が無いので、最初の受信待ちと ping で確かめる
+        // 受信はすぐに始める。受信アプリはつないだ直後にプロファイルを送ってくるので、
+        // 受け取らずにおくと、その後ろに来る ping の応答も処理されず、いつまでも開かない
+        receiveLoop(task)
+        // URLSessionWebSocketTask には「開いた」通知が無いので、ping の応答か最初の受信で開いたとみなす
         task.sendPing { [weak self] error in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, task === self.task else { return }
                 if error == nil {
-                    self.state = .open
-                    self.onOpen()
-                    self.receiveLoop(task)
+                    self.markOpen()
                 } else {
                     self.reconnectLater()
                 }
@@ -50,12 +53,19 @@ final class Connection: ObservableObject {
         }
     }
 
+    private func markOpen() {
+        guard state != .open else { return }
+        state = .open
+        onOpen()
+    }
+
     private func receiveLoop(_ task: URLSessionWebSocketTask) {
         task.receive { [weak self] result in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, task === self.task else { return }
                 switch result {
                 case .success(let message):
+                    self.markOpen()
                     if case .string(let text) = message { self.onMessage(text) }
                     self.receiveLoop(task)
                 case .failure: self.reconnectLater()
