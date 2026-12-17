@@ -67,7 +67,19 @@ class VirtualFingersTest {
         val frames = fingers.move(1.0, 0.0, 200.0, 0.0) // 右の指が 2000 で画面の外 → 置き直す
         assertEquals(2, frames.size)
         assertEquals("up@1600,500;up@1800,500", frames[0].text())
-        assertEquals("down@900,500;down@1100,500", frames[1].text())
+        // はみ出した分と、動かせる余裕の 200 だけ内側へ寄せる
+        assertEquals("down@1515,500;down@1715,500", frames[1].text())
+    }
+
+    @Test
+    fun regripKeepsAngle() {
+        val fingers = VirtualFingers(radius = 100.0)
+        fingers.begin(screen)
+        fingers.move(1.0, 90.0, 0.0, 0.0) // 縦に並ぶ
+        val frames = fingers.move(1.0, 0.0, 0.0, 500.0) // 下の指が画面の外 → 置き直す
+        assertEquals("up@1000,400;up@1000,600", frames[0].text())
+        // 縦に並んだまま、内側へ寄せて置く
+        assertEquals("down@1000,675;down@1000,875", frames[1].text())
     }
 
     @Test

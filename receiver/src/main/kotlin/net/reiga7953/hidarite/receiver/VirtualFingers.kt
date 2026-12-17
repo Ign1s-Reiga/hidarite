@@ -56,9 +56,9 @@ class VirtualFingers(
             theta = nextTheta
             return listOf(frame(TouchPhase.MOVE))
         }
-        // 収まらないので一度離して置き直す。この 1 回分の変形は捨てる
+        // 収まらないので一度離して置き直す
         val up = last.map { it.copy(phase = TouchPhase.UP) }
-        place(area)
+        regrip(area, nextR, nextTheta, nextCx, nextCy)
         return listOf(up, frame(TouchPhase.DOWN))
     }
 
@@ -79,12 +79,28 @@ class VirtualFingers(
     }
 
     /**
+     * 置き直す。角度と位置はなるべくそのままにして、はみ出した分だけ内側へ寄せる。
+     * 置き直しの前後で指が大きく飛ぶと、描画ソフトが続いた 1 つの動きとして読んだときに、回転や移動が逆戻りして見える。
+     */
+    private fun regrip(area: TouchArea, nextR: Double, nextTheta: Double, nextCx: Double, nextCy: Double) {
+        theta = nextTheta
+        r = if (nextR in minRadius..maxRadius) nextR else radius
+        cx = clampCenter(nextCx, area.left, area.right, r)
+        cy = clampCenter(nextCy, area.top, area.bottom, r)
+        if (fits(area, cx, cy, r, theta)) return
+        // 広げたままでは収まらないので、最初の間隔に戻す
+        r = radius
+        cx = clampCenter(nextCx, area.left, area.right, r)
+        cy = clampCenter(nextCy, area.top, area.bottom, r)
+    }
+
+    /**
      * 指が端からはみ出さず、さらに [room] だけ動かせるように真ん中をずらす。置き場所が狭すぎるなら置き場所の真ん中にする。
      * 端にぴったり寄せると、端へ向かう次の 1 回でまたはみ出して、置き直しが毎回続いてしまう。
      */
-    private fun clampCenter(value: Double, start: Int, end: Int): Double {
-        val low = start + margin + radius + room
-        val high = end - 1 - margin - radius - room
+    private fun clampCenter(value: Double, start: Int, end: Int, r: Double = radius): Double {
+        val low = start + margin + r + room
+        val high = end - 1 - margin - r - room
         return if (low > high) (start + end - 1) / 2.0 else value.coerceIn(low, high)
     }
 
