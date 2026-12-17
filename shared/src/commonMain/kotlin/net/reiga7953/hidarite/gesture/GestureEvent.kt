@@ -36,6 +36,8 @@ data class GestureConfig(
     val rotateSlopDeg: Float = 6f,
     /** 1 本指のドラッグが始まるまでの遊び。 */
     val dragSlopPx: Float = 8f,
+    /** 2 本の指の間がこれより狭いあいだは、拡大縮小と回転を流さない（移動だけ流す）。 */
+    val minSpreadPx: Float = 30f,
     /**
      * true にすると、2 本指の操作は最初に大きく動いた成分（拡大縮小・回転・移動のどれか）だけを流す。
      * false なら全部同時に流す（ibisPaint と同じ感覚）。

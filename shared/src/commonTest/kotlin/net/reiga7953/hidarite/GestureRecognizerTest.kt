@@ -4,6 +4,7 @@ import net.reiga7953.hidarite.gesture.GestureConfig
 import net.reiga7953.hidarite.gesture.GestureEvent
 import net.reiga7953.hidarite.gesture.GestureRecognizer
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
@@ -139,5 +140,22 @@ class GestureRecognizerTest {
         assertEquals(25f, drags.sumOf { it.dx.toDouble() }.toFloat())
         assertEquals(GestureEvent.DragEnd, events.last())
         assertTrue(events.none { it is GestureEvent.Tap })
+    }
+
+    @Test
+    fun overlappingFingersDoNotSpinOrZoom() {
+        // ピンチで指をほぼくっつけてからすれ違わせても、回転や拡大縮小が跳ねない
+        val events = record(GestureConfig(panExclusive = false)) {
+            down(1, 400f, 400f, 0)
+            down(2, 600f, 400f, 0)
+            for (i in 1..40) {
+                move(1, 400f + i * 4.9f, 400f + i * 0.05f, i * 16L)
+                move(2, 600f - i * 4.9f, 400f - i * 0.05f, i * 16L)
+            }
+        }
+        val transforms = events.filterIsInstance<GestureEvent.Transform>()
+        assertTrue(transforms.isNotEmpty())
+        assertTrue(transforms.all { abs(it.rotationDeg) < 10f }, "回転: ${transforms.map { it.rotationDeg }}")
+        assertTrue(transforms.all { it.scale in 0.5f..2f }, "拡大率: ${transforms.map { it.scale }}")
     }
 }

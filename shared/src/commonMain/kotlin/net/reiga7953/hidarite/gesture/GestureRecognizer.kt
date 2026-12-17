@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * 生のタッチ点からジェスチャーを判定する。Web 版と iOS 版で同じものを使う。
@@ -152,8 +153,11 @@ class GestureRecognizer(
             return
         }
 
-        val scale = if (b.distance > 1f) current.distance / b.distance else 1f
-        val rotation = angleDelta(current.angleDeg, b.angleDeg)
+        // 指がほとんど重なっていると、角度と間隔が指のわずかな揺れで大きく跳ねる（すれ違えば向きが逆になる）ので、
+        // そのあいだは拡大縮小と回転を流さない
+        val steady = min(current.distance, b.distance) >= max(config.minSpreadPx, 1f)
+        val scale = if (steady) current.distance / b.distance else 1f
+        val rotation = if (steady) angleDelta(current.angleDeg, b.angleDeg) else 0f
         val panX = current.cx - b.cx
         val panY = current.cy - b.cy
         base = current
