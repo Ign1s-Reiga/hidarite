@@ -33,9 +33,9 @@ class VirtualFingersTest {
         // ペンが左端のすぐそばにあっても、左へ動かすたびに置き直しになったりしない
         val fingers = VirtualFingers(radius = 100.0)
         fingers.begin(screen.copy(anchorX = 10))
-        val frames = (1..60).flatMap { fingers.move(1.0, 0.0, -5.0, 0.0) }
+        val frames = (1..60).map { fingers.move(1.0, 0.0, -5.0, 0.0) }
         assertEquals(1, frames.count { it.first().phase == TouchPhase.DOWN })
-        assertEquals(59, frames.count { it.first().phase == TouchPhase.MOVE })
+        assertEquals(58, frames.count { it.first().phase == TouchPhase.MOVE })
     }
 
     @Test
@@ -43,8 +43,7 @@ class VirtualFingersTest {
         val fingers = VirtualFingers(radius = 100.0)
         fingers.begin(screen)
         // 画面は y が下向きなので、時計回りに 90 度回すと左の指が上に来る
-        val frames = fingers.move(1.0, 90.0, 0.0, 0.0)
-        assertEquals(listOf("move@1000,400;move@1000,600"), frames.map { it.text() })
+        assertEquals("move@1000,400;move@1000,600", fingers.move(1.0, 90.0, 0.0, 0.0).text())
     }
 
     @Test
@@ -52,11 +51,9 @@ class VirtualFingersTest {
         val fingers = VirtualFingers(radius = 100.0, maxRadius = 300.0)
         fingers.begin(screen)
         fingers.move(2.0, 0.0, 0.0, 0.0) // 半径 200
-        val frames = fingers.move(2.0, 0.0, 0.0, 0.0) // 半径 400 は広すぎる → 置き直す
-        assertEquals(
-            listOf("up@800,500;up@1200,500", "down@900,500;down@1100,500"),
-            frames.map { it.text() },
-        )
+        // 半径 400 は広すぎる → 離して、次の 1 回で置き直す
+        assertEquals("up@800,500;up@1200,500", fingers.move(2.0, 0.0, 0.0, 0.0).text())
+        assertEquals("down@900,500;down@1100,500", fingers.move(1.0, 0.0, 0.0, 0.0).text())
     }
 
     @Test
@@ -64,11 +61,10 @@ class VirtualFingersTest {
         val fingers = VirtualFingers(radius = 100.0)
         fingers.begin(screen)
         fingers.move(1.0, 0.0, 700.0, 0.0) // 右の指が 1800
-        val frames = fingers.move(1.0, 0.0, 200.0, 0.0) // 右の指が 2000 で画面の外 → 置き直す
-        assertEquals(2, frames.size)
-        assertEquals("up@1600,500;up@1800,500", frames[0].text())
+        // 右の指が 2000 で画面の外 → 置き直す
+        assertEquals("up@1600,500;up@1800,500", fingers.move(1.0, 0.0, 200.0, 0.0).text())
         // はみ出した分と、動かせる余裕の 200 だけ内側へ寄せる
-        assertEquals("down@1515,500;down@1715,500", frames[1].text())
+        assertEquals("down@1515,500;down@1715,500", fingers.move(1.0, 0.0, 0.0, 0.0).text())
     }
 
     @Test
@@ -76,10 +72,19 @@ class VirtualFingersTest {
         val fingers = VirtualFingers(radius = 100.0)
         fingers.begin(screen)
         fingers.move(1.0, 90.0, 0.0, 0.0) // 縦に並ぶ
-        val frames = fingers.move(1.0, 0.0, 0.0, 500.0) // 下の指が画面の外 → 置き直す
-        assertEquals("up@1000,400;up@1000,600", frames[0].text())
+        // 下の指が画面の外 → 置き直す
+        assertEquals("up@1000,400;up@1000,600", fingers.move(1.0, 0.0, 0.0, 500.0).text())
         // 縦に並んだまま、内側へ寄せて置く
-        assertEquals("down@1000,675;down@1000,875", frames[1].text())
+        assertEquals("down@1000,675;down@1000,875", fingers.move(1.0, 0.0, 0.0, 0.0).text())
+    }
+
+    @Test
+    fun endWhileLiftedForRegripSendsNothing() {
+        val fingers = VirtualFingers(radius = 100.0, maxRadius = 150.0)
+        fingers.begin(screen)
+        fingers.move(2.0, 0.0, 0.0, 0.0) // 広すぎるので離す
+        assertTrue(fingers.end().isEmpty())
+        assertFalse(fingers.active)
     }
 
     @Test

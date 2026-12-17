@@ -195,7 +195,8 @@ class Translator(
             }
             sink.touch(fingers.begin(area))
         }
-        fingers.move(message.scale, message.rotationDeg, message.dx, message.dy).forEach(sink::touch)
+        val frame = fingers.move(message.scale, message.rotationDeg, message.dx, message.dy)
+        if (frame.isNotEmpty()) sink.touch(frame)
     }
 
     private fun endTouch() {

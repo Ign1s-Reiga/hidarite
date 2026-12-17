@@ -30,21 +30,31 @@ class VirtualFingers(
     private var theta = 0.0
     private var last: List<TouchContact> = emptyList()
 
+    /** 置き直しのために離していて、次の [move] で置く。 */
+    private var lifted = false
+
     val active: Boolean get() = area != null
 
     /** 指を置く。返り値はそのまま 1 回で流すこと。 */
     fun begin(area: TouchArea): List<TouchContact> {
         this.area = area
+        lifted = false
         place(area)
         return frame(TouchPhase.DOWN)
     }
 
     /**
-     * 変形を当てる。返り値は流す順に並んだフレーム（ふだんは 1 つ、置き直すときは「離す」「置く」の 2 つ）。
+     * 変形を当てて、流すフレームを返す（置いていなければ空）。
+     * 収まらないときは「離す」を返して置き直す場所を決めておき、次に呼ばれたときにその回の変形は使わずに「置く」を返す。
+     * 離してすぐ置くと 2 つが 1 つの動きとして読まれかねないので、1 通分の間を空ける。
      * @param rotationDeg 時計回りが正
      */
-    fun move(scale: Double, rotationDeg: Double, dx: Double, dy: Double): List<List<TouchContact>> {
+    fun move(scale: Double, rotationDeg: Double, dx: Double, dy: Double): List<TouchContact> {
         val area = area ?: return emptyList()
+        if (lifted) {
+            lifted = false
+            return frame(TouchPhase.DOWN)
+        }
         val nextR = r * scale
         val nextTheta = theta + rotationDeg * PI / 180.0
         val nextCx = cx + dx
@@ -54,19 +64,22 @@ class VirtualFingers(
             cy = nextCy
             r = nextR
             theta = nextTheta
-            return listOf(frame(TouchPhase.MOVE))
+            return frame(TouchPhase.MOVE)
         }
         // 収まらないので一度離して置き直す
         val up = last.map { it.copy(phase = TouchPhase.UP) }
         regrip(area, nextR, nextTheta, nextCx, nextCy)
-        return listOf(up, frame(TouchPhase.DOWN))
+        lifted = true
+        return up
     }
 
     /** 指を離す。置いていなければ空。 */
     fun end(): List<TouchContact> {
         if (area == null) return emptyList()
         area = null
-        val up = last.map { it.copy(phase = TouchPhase.UP) }
+        // 置き直しのために離しているなら、もう離してある
+        val up = if (lifted) emptyList() else last.map { it.copy(phase = TouchPhase.UP) }
+        lifted = false
         last = emptyList()
         return up
     }
