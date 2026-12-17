@@ -1,7 +1,9 @@
 package net.reiga7953.hidarite.receiver
 
+import net.reiga7953.hidarite.layout.AdjustTarget
 import net.reiga7953.hidarite.protocol.KeyAction
 import net.reiga7953.hidarite.protocol.Message
+import net.reiga7953.hidarite.receiver.csp.ClipStudioRemote
 import net.reiga7953.hidarite.receiver.input.InputSink
 import net.reiga7953.hidarite.receiver.input.TouchArea
 import net.reiga7953.hidarite.receiver.input.TouchContact
@@ -194,6 +196,28 @@ class TranslatorTest {
         // 指は置かず、離すフレームも流さない
         assertEquals(listOf("touchArea"), sink.events)
         assertEquals(1, logs.size)
+    }
+
+    @Test
+    fun adjustFallsBackToKeysWhenClipStudioIsNotReachable() {
+        val events = run(Profile(), Message.Adjust(AdjustTarget.BRUSH_SIZE, -2, "["), Message.Adjust(AdjustTarget.OPACITY, 1))
+        // [ を 2 回。代わりのキーが無ければ何も送らない
+        assertEquals(listOf("down:DB", "up:DB", "down:DB", "up:DB"), events)
+    }
+
+    @Test
+    fun adjustGoesToClipStudioWhenReachable() {
+        val asked = mutableListOf<String>()
+        val remote = object : ClipStudioRemote {
+            override fun adjust(target: AdjustTarget, steps: Int): Boolean {
+                asked += "${target.wire} $steps"
+                return true
+            }
+        }
+        val sink = RecordingSink()
+        Translator({ Profile() }, sink, remote = remote).handle(Message.Adjust(AdjustTarget.BRUSH_SIZE, 1, "]"))
+        assertEquals(listOf("size 1"), asked)
+        assertEquals(emptyList(), sink.events)
     }
 
     @Test

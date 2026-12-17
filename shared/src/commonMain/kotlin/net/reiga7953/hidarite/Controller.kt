@@ -51,16 +51,15 @@ class Controller(
             recognizer.config = configFor(field)
         }
 
-    private var knobLastAngle: Float? = null
-    private var knobAccumulated = 0f
+    private val knobStates = List(MAX_KNOBS) { KnobState() }
 
     val buttons: List<ButtonSpec> get() = layout.buttons
 
-    val knob: KnobBinding? get() = layout.knob
+    /** つまみ（並び順）。下の knob 系の関数の index はこの並びの番号。 */
+    val knobs: List<KnobBinding> get() = listOfNotNull(layout.knob, layout.secondKnob)
 
     /** つまみの見た目の角度（度、時計回りが正）。起動してからの合計なので、表示の回転にそのまま使える。 */
-    var knobAngleDeg: Float = 0f
-        private set
+    fun knobAngleDeg(index: Int): Float = knobStates.getOrNull(index)?.angleDeg ?: 0f
 
     val strip: StripBinding? get() = layout.strip
 
@@ -83,7 +82,7 @@ class Controller(
             layout.buttons.getOrNull(index)?.let { emit(Message.Key(it.chord, KeyAction.UP)) }
         }
         heldButtons.clear()
-        knobEnd()
+        knobStates.indices.forEach(::knobEnd)
         stripEnd()
         dragAccumulated = 0f
         layout = next
@@ -125,37 +124,50 @@ class Controller(
     /**
      * つまみに指が触れた。座標はつまみの中心からの相対位置（y は下向きが正）。
      */
-    fun knobBegin(x: Float, y: Float) {
-        knobAccumulated = 0f
-        knobLastAngle = if (hypot(x, y) >= KNOB_DEAD_ZONE) angleOf(x, y) else null
+    fun knobBegin(index: Int, x: Float, y: Float) {
+        val state = knobStates.getOrNull(index) ?: return
+        state.accumulated = 0f
+        state.lastAngle = if (hypot(x, y) >= KNOB_DEAD_ZONE) angleOf(x, y) else null
     }
 
     /** つまみの上で指が動いた。座標は [knobBegin] と同じく中心からの相対位置。 */
-    fun knobMove(x: Float, y: Float) {
-        val binding = layout.knob ?: return
+    fun knobMove(index: Int, x: Float, y: Float) {
+        val binding = knobs.getOrNull(index) ?: return
+        val state = knobStates.getOrNull(index) ?: return
         // 中心の近くは角度が暴れるので無視する
         if (hypot(x, y) < KNOB_DEAD_ZONE) return
         val angle = angleOf(x, y)
-        val last = knobLastAngle
-        knobLastAngle = angle
+        val last = state.lastAngle
+        state.lastAngle = angle
         if (last == null) return
 
         val delta = angleDelta(angle, last)
-        knobAngleDeg += delta
-        knobAccumulated += delta
-        while (knobAccumulated >= binding.stepDeg) {
-            emit(Message.Key(binding.positive, KeyAction.TAP))
-            knobAccumulated -= binding.stepDeg
+        state.angleDeg += delta
+        state.accumulated += delta
+        while (state.accumulated >= binding.stepDeg) {
+            knobStep(binding, clockwise = true)
+            state.accumulated -= binding.stepDeg
         }
-        while (knobAccumulated <= -binding.stepDeg) {
-            emit(Message.Key(binding.negative, KeyAction.TAP))
-            knobAccumulated += binding.stepDeg
+        while (state.accumulated <= -binding.stepDeg) {
+            knobStep(binding, clockwise = false)
+            state.accumulated += binding.stepDeg
         }
     }
 
-    fun knobEnd() {
-        knobLastAngle = null
-        knobAccumulated = 0f
+    fun knobEnd(index: Int) {
+        val state = knobStates.getOrNull(index) ?: return
+        state.lastAngle = null
+        state.accumulated = 0f
+    }
+
+    /** つまみ 1 回分。値を直接変えるつまみなら PC に任せ、そうでなければキーを送る。 */
+    private fun knobStep(binding: KnobBinding, clockwise: Boolean) {
+        val chord = if (clockwise) binding.positive else binding.negative
+        val target = binding.adjust
+        when {
+            target != null -> emit(Message.Adjust(target, if (clockwise) 1 else -1, chord))
+            chord.isNotEmpty() -> emit(Message.Key(chord, KeyAction.TAP))
+        }
     }
 
     /** 帯に指が触れた。y は帯の中での位置（下向きが正）。 */
@@ -280,8 +292,17 @@ class Controller(
 
     private fun angleOf(x: Float, y: Float): Float = (atan2(y, x) * 180.0 / PI).toFloat()
 
+    private class KnobState {
+        var lastAngle: Float? = null
+        var accumulated = 0f
+        var angleDeg = 0f
+    }
+
     private companion object {
         /** つまみの中心からこの距離（ポイント）より内側は角度を取らない。 */
         const val KNOB_DEAD_ZONE = 8f
+
+        /** つまみの数（[Layout.knob] と [Layout.secondKnob]）。 */
+        const val MAX_KNOBS = 2
     }
 }

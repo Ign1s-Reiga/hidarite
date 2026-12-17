@@ -1,5 +1,7 @@
 package net.reiga7953.hidarite.protocol
 
+import net.reiga7953.hidarite.layout.AdjustTarget
+
 /**
  * iPad → PC に流すメッセージ。
  *
@@ -15,6 +17,8 @@ package net.reiga7953.hidarite.protocol
  * pan end
  * touch 1.02 -0.5 3.0 -1.5
  * touch end
+ * adjust size 1 ]
+ * adjust opacity -1
  * profile select クリスタ
  * profile auto
  * csp pair https://companion.clip-studio.com/rc/ja-jp?s=...
@@ -29,6 +33,7 @@ package net.reiga7953.hidarite.protocol
  * 4: 2 本指の操作をそのまま疑似タッチとして送る「touch」を足した。
  * 5: プロファイルを足した。PC から「profiles」で今の割り当てを送り、iPad は「profile」で手動で切り替える。
  * 6: クリスタのコンパニオンモードを足した。iPad で読んだクリスタの QR コードの URL を「csp pair」で送り、PC は「csp」でつながり方を返す。
+ *    つまみで値を直接変える「adjust」を足した。
  */
 const val PROTOCOL_VERSION: Int = 6
 
@@ -71,6 +76,12 @@ sealed interface Message {
     /** 疑似タッチの指を離す。 */
     data object TouchEnd : Message
 
+    /**
+     * つまみ 1 回分（steps は時計回りが正）。クリスタにつないでいれば値を直接変え、そうでなければ fallback のキーを steps の回数だけ送る。
+     * fallback が空なら何も送らない。
+     */
+    data class Adjust(val target: AdjustTarget, val steps: Int, val fallback: String = "") : Message
+
     /** 押しっぱなしのキーを全部離す。切断時や画面を離れたときに送る。 */
     data object ReleaseAll : Message
 
@@ -89,6 +100,7 @@ sealed interface Message {
         PanEnd -> "pan end"
         is Touch -> "touch $scale $rotationDeg $dx $dy"
         TouchEnd -> "touch end"
+        is Adjust -> "adjust ${target.wire} $steps" + if (fallback.isEmpty()) "" else " $fallback"
         ReleaseAll -> "release"
         is SelectProfile -> if (name == null) "profile auto" else "profile select $name"
         is PairCompanion -> "csp pair $url"
@@ -132,6 +144,12 @@ sealed interface Message {
                     val dx = parts[3].toDoubleOrNull() ?: return null
                     val dy = parts[4].toDoubleOrNull() ?: return null
                     Touch(scale, rotation, dx, dy)
+                }
+                "adjust" -> {
+                    if (parts.size !in 3..4) return null
+                    val target = AdjustTarget.fromWire(parts[1]) ?: return null
+                    val steps = parts[2].toIntOrNull()?.takeIf { it != 0 } ?: return null
+                    Adjust(target, steps, parts.getOrNull(3) ?: "")
                 }
                 "release" -> ReleaseAll
                 "csp" -> if (parts.size == 3 && parts[1] == "pair") PairCompanion(parts[2]) else null

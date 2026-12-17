@@ -3,6 +3,8 @@ package net.reiga7953.hidarite.receiver
 import net.reiga7953.hidarite.protocol.KeyAction
 import net.reiga7953.hidarite.protocol.Message
 import net.reiga7953.hidarite.protocol.PROTOCOL_VERSION
+import net.reiga7953.hidarite.receiver.csp.ClipStudioRemote
+import net.reiga7953.hidarite.receiver.csp.NoClipStudioRemote
 import net.reiga7953.hidarite.receiver.input.InputSink
 import net.reiga7953.hidarite.receiver.input.TouchContact
 import net.reiga7953.hidarite.receiver.input.TouchPhase
@@ -14,11 +16,13 @@ import kotlin.math.ln
  * 1 つの接続につき 1 つ作る。押しっぱなしのキーを覚えておき、切断時に必ず離す。
  *
  * @param currentProfile 今の前面のアプリに合ったプロファイルを返す。ジェスチャーを受け取るたびに呼ぶ
+ * @param remote クリスタに直接頼む操作（コンパニオンモード）。頼めないときはキー操作に戻す
  */
 class Translator(
     private val currentProfile: () -> Profile,
     private val sink: InputSink,
     private val log: (String) -> Unit = {},
+    private val remote: ClipStudioRemote = NoClipStudioRemote,
 ) {
     /** プロファイルが 1 つに決まっているとき（テストなど）。 */
     constructor(profile: Profile, sink: InputSink, log: (String) -> Unit = {}) : this({ profile }, sink, log)
@@ -58,6 +62,7 @@ class Translator(
             Message.PanEnd -> endPan()
             is Message.Touch -> touch(message)
             Message.TouchEnd -> endTouch()
+            is Message.Adjust -> adjust(message)
             Message.ReleaseAll -> releaseAll()
             // プロファイルの切り替えとクリスタとの接続は Server で扱う
             is Message.SelectProfile, is Message.PairCompanion -> Unit
@@ -94,6 +99,14 @@ class Translator(
         val keys = chord.keys.filter { it !in held }
         keys.forEach(sink::keyDown)
         keys.asReversed().forEach(sink::keyUp)
+    }
+
+    /** つまみ 1 回分。クリスタに頼めなければ、代わりのキーを回数分送る。 */
+    private fun adjust(message: Message.Adjust) {
+        if (remote.adjust(message.target, message.steps)) return
+        if (message.fallback.isEmpty()) return
+        val chord = chord(message.fallback) ?: return
+        repeat(abs(message.steps)) { tap(chord) }
     }
 
     private fun zoom(factor: Double) {

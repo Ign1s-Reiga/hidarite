@@ -1,6 +1,7 @@
 package net.reiga7953.hidarite
 
 import net.reiga7953.hidarite.gesture.GestureConfig
+import net.reiga7953.hidarite.layout.AdjustTarget
 import net.reiga7953.hidarite.layout.Axis
 import net.reiga7953.hidarite.layout.ButtonMode
 import net.reiga7953.hidarite.layout.ButtonSpec
@@ -78,15 +79,41 @@ class ControllerTest {
 
         val out = mutableListOf<String>()
         val controller = Controller(knobLayout, GestureConfig()) { out += it }
-        controller.knobBegin(at(0f).first, at(0f).second)
-        controller.knobMove(1f, 1f) // 中心付近は無視
-        controller.knobMove(at(20f).first, at(20f).second) // +20 → ] 1 回、5 残る
-        controller.knobMove(at(40f).first, at(40f).second) // +20 → 25 → ] 1 回、10 残る
-        controller.knobMove(at(-10f).first, at(-10f).second) // -50 → -40 → [ 2 回、-10 残る
-        controller.knobEnd()
+        controller.knobBegin(0, at(0f).first, at(0f).second)
+        controller.knobMove(0, 1f, 1f) // 中心付近は無視
+        controller.knobMove(0, at(20f).first, at(20f).second) // +20 → ] 1 回、5 残る
+        controller.knobMove(0, at(40f).first, at(40f).second) // +20 → 25 → ] 1 回、10 残る
+        controller.knobMove(0, at(-10f).first, at(-10f).second) // -50 → -40 → [ 2 回、-10 残る
+        controller.knobEnd(0)
 
         assertEquals(listOf("key tap ]", "key tap ]", "key tap [", "key tap ["), out)
-        assertTrue(abs(controller.knobAngleDeg - (-10f)) < 0.01f, "angle = ${controller.knobAngleDeg}")
+        assertTrue(abs(controller.knobAngleDeg(0) - (-10f)) < 0.01f, "angle = ${controller.knobAngleDeg(0)}")
+    }
+
+    @Test
+    fun adjustKnobsSendValuesWithFallbackKeys() {
+        val knobLayout = layout.copy(
+            knob = KnobBinding("ブラシサイズ", stepDeg = 15f, positive = "]", negative = "[", adjust = AdjustTarget.BRUSH_SIZE),
+            secondKnob = KnobBinding("不透明度", stepDeg = 15f, positive = "", negative = "", adjust = AdjustTarget.OPACITY),
+        )
+        fun at(deg: Float): Pair<Float, Float> {
+            val rad = deg * PI.toFloat() / 180f
+            return Pair(50f * cos(rad), 50f * sin(rad))
+        }
+
+        val out = mutableListOf<String>()
+        val controller = Controller(knobLayout, GestureConfig()) { out += it }
+        assertEquals(listOf("ブラシサイズ", "不透明度"), controller.knobs.map { it.label })
+        controller.knobBegin(0, at(0f).first, at(0f).second)
+        controller.knobMove(0, at(20f).first, at(20f).second)
+        controller.knobEnd(0)
+        // 2 つ目のつまみは 1 つ目と別に数える
+        controller.knobBegin(1, at(90f).first, at(90f).second)
+        controller.knobMove(1, at(70f).first, at(70f).second)
+        controller.knobEnd(1)
+
+        assertEquals(listOf("adjust size 1 ]", "adjust opacity -1"), out)
+        assertTrue(abs(controller.knobAngleDeg(1) - (-20f)) < 0.01f)
     }
 
     @Test

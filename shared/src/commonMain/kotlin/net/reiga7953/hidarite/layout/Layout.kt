@@ -31,15 +31,35 @@ data class DragBinding(
     val negative: String,
 )
 
+/** つまみで直接変える値。クリスタにコンパニオンモードでつないでいるときに使う。 */
+@Serializable
+enum class AdjustTarget(val wire: String) {
+    /** ブラシサイズ。小数の細かさで変える。 */
+    BRUSH_SIZE("size"),
+
+    /** ツールの不透明度。 */
+    OPACITY("opacity"),
+    ;
+
+    companion object {
+        fun fromWire(value: String): AdjustTarget? = entries.firstOrNull { it.wire == value }
+    }
+}
+
 /** つまみ（ダイヤル）。回した角度を、一定角度ごとのキー入力に変える。 */
 @Serializable
 data class KnobBinding(
     val label: String,
     /** この角度だけ回すごとに 1 回キーを送る。 */
     val stepDeg: Float,
-    /** 時計回りに回したときのキー。 */
+    /** 時計回りに回したときのキー。空なら何も送らない。 */
     val positive: String,
     val negative: String,
+    /**
+     * クリスタにコンパニオンモードでつないでいて、前面がクリスタのときは、キーの代わりにこの値を直接変える。
+     * つないでいないときは positive / negative のキーを送る。
+     */
+    val adjust: AdjustTarget? = null,
 )
 
 /** 縦になぞる帯（スクロールホイールの代わり）。なぞった距離を、一定距離ごとのキー入力に変える。 */
@@ -61,6 +81,8 @@ data class Layout(
     val tapBindings: Map<Int, String> = emptyMap(),
     val drag: DragBinding? = null,
     val knob: KnobBinding? = null,
+    /** 2 つ目のつまみ。 */
+    val secondKnob: KnobBinding? = null,
     val strip: StripBinding? = null,
 )
 
@@ -93,6 +115,15 @@ object Layouts {
             stepDeg = 10f,
             positive = "]",
             negative = "[",
+            adjust = AdjustTarget.BRUSH_SIZE,
+        ),
+        // 不透明度はクリスタにつないでいるときだけ効く（既定のショートカットが無いので、キーは送らない）
+        secondKnob = KnobBinding(
+            label = "不透明度",
+            stepDeg = 10f,
+            positive = "",
+            negative = "",
+            adjust = AdjustTarget.OPACITY,
         ),
         // レイヤーパレットの並びと同じく、上へなぞると上のレイヤー
         strip = StripBinding(

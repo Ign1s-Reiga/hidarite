@@ -32,9 +32,11 @@ struct ContentView: View {
                 HStack(spacing: 16) {
                     VStack(spacing: 16) {
                         ButtonPanel(controller: controller)
-                        HStack(alignment: .bottom, spacing: 24) {
-                            if let knob = controller.knob {
-                                KnobView(controller: controller, label: knob.label)
+                        HStack(alignment: .bottom, spacing: 16) {
+                            let knobs = controller.knobs
+                            ForEach(Array(knobs.enumerated()), id: \.offset) { index, knob in
+                                // つまみが 2 つなら小さくして横に並べる
+                                KnobView(controller: controller, index: Int32(index), label: knob.label, size: knobs.count > 1 ? 128 : 180)
                             }
                             if let strip = controller.strip {
                                 StripView(controller: controller, label: strip.label)
@@ -42,7 +44,7 @@ struct ContentView: View {
                         }
                     }
                     .id(layoutVersion)
-                    .frame(maxWidth: 320)
+                    .frame(maxWidth: 360)
                     TouchSurface(controller: controller)
                         .glassEffect(.regular, in: .rect(cornerRadius: 28))
                         // Web 版と同じ操作の案内
@@ -261,11 +263,12 @@ private struct StripView: View {
 
 private struct KnobView: View {
     let controller: Controller
+    /// Controller.knobs の何番目か
+    let index: Int32
     let label: String
+    let size: CGFloat
     @State private var angle: Double = 0
     @State private var touching = false
-
-    private let size: CGFloat = 180
 
     var body: some View {
         VStack(spacing: 6) {
@@ -289,15 +292,15 @@ private struct KnobView: View {
                         let y = Float(value.location.y - size / 2)
                         if !touching {
                             touching = true
-                            controller.knobBegin(x: x, y: y)
+                            controller.knobBegin(index: index, x: x, y: y)
                         } else {
-                            controller.knobMove(x: x, y: y)
-                            angle = Double(controller.knobAngleDeg)
+                            controller.knobMove(index: index, x: x, y: y)
+                            angle = Double(controller.knobAngleDeg(index: index))
                         }
                     }
                     .onEnded { _ in
                         touching = false
-                        controller.knobEnd()
+                        controller.knobEnd(index: index)
                     }
             )
             Text(label)

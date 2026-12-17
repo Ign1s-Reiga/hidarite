@@ -1,5 +1,6 @@
 package net.reiga7953.hidarite.receiver
 
+import net.reiga7953.hidarite.receiver.csp.ClipStudioActions
 import net.reiga7953.hidarite.receiver.csp.CspCompanion
 import net.reiga7953.hidarite.receiver.input.AppFilter
 import net.reiga7953.hidarite.receiver.input.AppProbe
@@ -36,11 +37,16 @@ fun main(args: Array<String>) {
     val layoutProfiles = LayoutProfileSwitcher(LayoutProfileStore(config.layoutProfilesFile, ::log))
     // クリスタのコンパニオンモード。iPad でクリスタの QR コードを読むとつなぐ（一度つなげば、つなぎ直しは自動）
     val companion = CspCompanion(config.companionSessionFile, ::log).also { it.start() }
-    runServer(config, sink, currentProfile, layoutProfiles, probe::foregroundApp, companion) {
+    // つないでいて前面がクリスタなら、つまみの値などをクリスタに直接頼む
+    val remote = ClipStudioActions(companion) { probe.foregroundApp()?.contains(CLIP_STUDIO_PAINT, ignoreCase = true) == true }
+    runServer(config, sink, currentProfile, layoutProfiles, probe::foregroundApp, companion, remote) {
         log("接続用の QR コード: $qrPage")
         if (config.openQrOnStart) openInBrowser(qrPage)
     }
 }
+
+/** クリスタの実行ファイル名（CLIPStudioPaint.exe）に含まれる文字列。 */
+private const val CLIP_STUDIO_PAINT = "clipstudiopaint"
 
 private fun isWindows(): Boolean = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 

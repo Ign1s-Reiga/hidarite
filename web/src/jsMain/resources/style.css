@@ -101,10 +101,11 @@ main {
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  gap: 24px;
+  gap: 16px;
 }
 
-#knob-area {
+/* つまみ。2 つあるときは、並べて収まるように小さくなる */
+.knob-area {
   flex: 0 1 180px;
   min-width: 0;
   display: flex;
@@ -113,7 +114,7 @@ main {
   gap: 6px;
 }
 
-#knob {
+.knob {
   width: min(180px, 100%);
   aspect-ratio: 1;
   border-radius: 50%;
@@ -128,7 +129,7 @@ main {
   justify-content: center;
 }
 
-#knob-face {
+.knob-face {
   width: 72%;
   height: 72%;
   border-radius: 50%;
@@ -140,7 +141,7 @@ main {
   will-change: transform;
 }
 
-#knob.active #knob-face {
+.knob.active .knob-face {
   background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.1) 70%);
 }
 
@@ -155,7 +156,7 @@ main {
   background: var(--text);
 }
 
-#knob-label,
+.knob-label,
 #strip-label {
   font-size: 13px;
   color: var(--muted);

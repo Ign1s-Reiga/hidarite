@@ -1,10 +1,12 @@
 package net.reiga7953.hidarite.receiver.csp
 
+import net.reiga7953.hidarite.layout.AdjustTarget
 import net.reiga7953.hidarite.protocol.CompanionState
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -96,6 +98,51 @@ class CompanionTest {
             waitUntil { csp.received.count { it.command == "Authenticate" } >= 2 && companion.state == CompanionState.CONNECTED }
         }
         folder.deleteRecursively()
+    }
+
+    @Test
+    fun knobsSetBrushSizeAndOpacityThroughCompanion() {
+        FakeClipStudio().use { csp ->
+            csp.reply = { packet ->
+                if (packet.command == "SyncColorCircleUIState") {
+                    """{"IsToolBrushSizeAvailable":true,"IsToolAlphaAvailable":true,"CurrentToolBrushSize":10.0,"CurrentToolAlphaPercent":50,"LengthUnitKind":"px"}"""
+                } else {
+                    null
+                }
+            }
+            val companion = paired(csp)
+            var clipStudioInFront = true
+            val actions = ClipStudioActions(companion) { clipStudioInFront }
+            assertTrue(actions.adjust(AdjustTarget.BRUSH_SIZE, 1))
+            assertTrue(actions.adjust(AdjustTarget.BRUSH_SIZE, 1))
+            assertTrue(actions.adjust(AdjustTarget.OPACITY, -1))
+            assertEquals(listOf("10.4", "10.8"), csp.received.filter { it.command == "SetBrushSize" }.map { it.detail })
+            assertEquals(listOf("48"), csp.received.filter { it.command == "SetAlpha" }.map { it.detail })
+
+            // 前面がクリスタでなければ頼まない（呼び出し側がキーに戻す）
+            clipStudioInFront = false
+            assertFalse(actions.adjust(AdjustTarget.BRUSH_SIZE, 1))
+        }
+    }
+
+    @Test
+    fun brushSizeStepsAreProportionalAndFine() {
+        assertEquals(192.0, BrushSizeSteps.step(200.0, -1, "px"))
+        // 小さいサイズでも 0.1 ずつは変わる
+        assertEquals(1.1, BrushSizeSteps.step(1.0, 1, "px"))
+        assertEquals(0.1, BrushSizeSteps.step(0.1, -1, "px"))
+        // ミリなどは 0.01 の細かさ
+        assertEquals(0.52, BrushSizeSteps.step(0.5, 1, "mm"))
+    }
+
+    /** 偽のクリスタにつないだ [CspCompanion]。 */
+    private fun paired(csp: FakeClipStudio): CspCompanion {
+        val folder = Files.createTempDirectory("hidarite-csp").toFile().apply { deleteOnExit() }
+        val companion = CspCompanion(File(folder, "hidarite-csp.json")) {}
+        companion.start()
+        companion.pair(csp.pairingUrl())
+        waitUntil { companion.state == CompanionState.CONNECTED }
+        return companion
     }
 
     private fun waitUntil(timeoutMs: Long = 10_000, condition: () -> Boolean) {

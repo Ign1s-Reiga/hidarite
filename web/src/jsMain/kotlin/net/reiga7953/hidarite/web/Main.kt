@@ -48,7 +48,8 @@ fun main() {
         }
     }
 
-    setUpKnob(controller)
+    setUpKnob(controller, 0)
+    setUpKnob(controller, 1)
     setUpStrip(controller)
     renderLayout(controller)
     setUpSurface(controller)
@@ -68,9 +69,12 @@ fun main() {
 private fun renderLayout(controller: Controller) {
     renderButtons(controller)
 
-    val knob = controller.knob
-    (document.getElementById("knob-area") as HTMLElement).style.display = if (knob == null) "none" else ""
-    (document.getElementById("knob-label") as HTMLElement).textContent = knob?.label ?: ""
+    val knobs = controller.knobs
+    for (index in 0..1) {
+        val knob = knobs.getOrNull(index)
+        (document.getElementById("knob-area-$index") as HTMLElement).style.display = if (knob == null) "none" else ""
+        (document.getElementById("knob-label-$index") as HTMLElement).textContent = knob?.label ?: ""
+    }
 
     val strip = controller.strip
     (document.getElementById("strip-area") as HTMLElement).style.display = if (strip == null) "none" else ""
@@ -134,9 +138,10 @@ private fun renderButtons(controller: Controller) {
 }
 
 /** つまみの操作を受ける。名前と表示する・しないは [renderLayout] で合わせる。 */
-private fun setUpKnob(controller: Controller) {
-    val knob = document.getElementById("knob") as HTMLElement
-    val face = document.getElementById("knob-face") as HTMLElement
+/** index 番目（Controller.knobs の並び）のつまみ。 */
+private fun setUpKnob(controller: Controller, index: Int) {
+    val knob = document.getElementById("knob-$index") as HTMLElement
+    val face = document.getElementById("knob-face-$index") as HTMLElement
     var activePointer: Int? = null
 
     // つまみの中心。触れたときに 1 回だけ測る。
@@ -145,7 +150,7 @@ private fun setUpKnob(controller: Controller) {
     var centerY = 0.0
 
     fun feed(pe: PointerEvent) {
-        controller.knobMove((pe.clientX - centerX).toFloat(), (pe.clientY - centerY).toFloat())
+        controller.knobMove(index, (pe.clientX - centerX).toFloat(), (pe.clientY - centerY).toFloat())
     }
 
     // 見た目の更新は 1 フレームに 1 回にまとめる
@@ -155,7 +160,7 @@ private fun setUpKnob(controller: Controller) {
         frameRequested = true
         window.requestAnimationFrame {
             frameRequested = false
-            face.style.transform = "rotate(${controller.knobAngleDeg}deg)"
+            face.style.transform = "rotate(${controller.knobAngleDeg(index)}deg)"
         }
     }
 
@@ -169,7 +174,7 @@ private fun setUpKnob(controller: Controller) {
         val rect = knob.getBoundingClientRect()
         centerX = rect.left + rect.width / 2
         centerY = rect.top + rect.height / 2
-        controller.knobBegin((pe.clientX - centerX).toFloat(), (pe.clientY - centerY).toFloat())
+        controller.knobBegin(index, (pe.clientX - centerX).toFloat(), (pe.clientY - centerY).toFloat())
     })
     knob.addEventListener("pointermove", { e ->
         val pe = e.unsafeCast<PointerEvent>()
@@ -184,7 +189,7 @@ private fun setUpKnob(controller: Controller) {
         if (pe.pointerId == activePointer) {
             activePointer = null
             knob.classList.remove("active")
-            controller.knobEnd()
+            controller.knobEnd(index)
         }
     }
     knob.addEventListener("pointerup", release)

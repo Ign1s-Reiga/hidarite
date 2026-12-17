@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import net.reiga7953.hidarite.protocol.Message
 import net.reiga7953.hidarite.protocol.ServerMessage
+import net.reiga7953.hidarite.receiver.csp.ClipStudioRemote
 import net.reiga7953.hidarite.receiver.csp.CspCompanion
 import net.reiga7953.hidarite.receiver.input.InputSink
 import java.net.InetAddress
@@ -39,6 +40,7 @@ import java.net.InetAddress
  * @param layoutProfiles ボタンなどの割り当てをどれにするか決める
  * @param foregroundApp 前面のアプリの実行ファイル名を返す（分からなければ null）
  * @param companion クリスタのコンパニオンモード。iPad から届いたクリスタの QR コードでつなぐ
+ * @param remote コンパニオンモードでクリスタに直接頼む操作
  * @param onReady 待ち受けを始めたときに呼ばれる
  */
 fun runServer(
@@ -48,6 +50,7 @@ fun runServer(
     layoutProfiles: LayoutProfileSwitcher,
     foregroundApp: () -> String?,
     companion: CspCompanion,
+    remote: ClipStudioRemote,
     onReady: () -> Unit = {},
 ) {
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
@@ -60,7 +63,7 @@ fun runServer(
                     close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "invalid token"))
                     return@webSocket
                 }
-                val translator = Translator(currentProfile, sink, ::log)
+                val translator = Translator(currentProfile, sink, ::log, remote)
                 // iPad でプロファイルが選ばれたら、次の見張りを待たずにすぐ送る
                 val wake = Channel<Unit>(Channel.CONFLATED)
                 val watcher = launch {

@@ -1,5 +1,6 @@
 package net.reiga7953.hidarite
 
+import net.reiga7953.hidarite.layout.AdjustTarget
 import net.reiga7953.hidarite.protocol.KeyAction
 import net.reiga7953.hidarite.protocol.Message
 import kotlin.test.Test
@@ -21,6 +22,8 @@ class MessageTest {
             Message.PanEnd,
             Message.Touch(1.02, -0.5, 3.0, -1.5),
             Message.TouchEnd,
+            Message.Adjust(AdjustTarget.BRUSH_SIZE, 2, "]"),
+            Message.Adjust(AdjustTarget.OPACITY, -1),
             Message.SelectProfile("クリスタ （塗り）"),
             Message.SelectProfile(null),
             Message.PairCompanion("https://companion.clip-studio.com/rc/ja-jp?s=0a1b2c"),
@@ -48,6 +51,9 @@ class MessageTest {
         assertNull(Message.decode("profile select "))
         assertNull(Message.decode("profile"))
         assertNull(Message.decode("csp pair"))
+        assertNull(Message.decode("adjust size 0"))
+        assertNull(Message.decode("adjust color 1"))
+        assertNull(Message.decode("adjust size 1 ] extra"))
         assertNull(Message.decode("csp pair a b"))
     }
 }
