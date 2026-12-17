@@ -24,8 +24,18 @@ class VirtualFingersTest {
     fun beginNearEdgeShiftsFingersInside() {
         val fingers = VirtualFingers(radius = 100.0, margin = 4)
         val contacts = fingers.begin(screen.copy(anchorX = 10, anchorY = 1079))
-        // 端から 4 + 100 の位置まで真ん中を寄せる
-        assertEquals("down@4,975;down@204,975", contacts.text())
+        // 端から 4 + 100 に、動かせる余裕の 200 を足した位置まで真ん中を寄せる
+        assertEquals("down@204,775;down@404,775", contacts.text())
+    }
+
+    @Test
+    fun movingTowardNearEdgeDoesNotRegripEveryTime() {
+        // ペンが左端のすぐそばにあっても、左へ動かすたびに置き直しになったりしない
+        val fingers = VirtualFingers(radius = 100.0)
+        fingers.begin(screen.copy(anchorX = 10))
+        val frames = (1..60).flatMap { fingers.move(1.0, 0.0, -5.0, 0.0) }
+        assertEquals(1, frames.count { it.first().phase == TouchPhase.DOWN })
+        assertEquals(59, frames.count { it.first().phase == TouchPhase.MOVE })
     }
 
     @Test

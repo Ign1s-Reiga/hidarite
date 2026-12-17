@@ -14,12 +14,14 @@ import kotlin.math.sin
  * iPad の指の位置そのものではなく、iPad で起きた変形（拡大率・回転・移動）をこの 2 本の指に写す。
  * 指は最初、置き場所の真ん中から左右に [radius] ずつ離して置く。
  * 指の間が狭く（広く）なりすぎたり、画面の外に出そうになったりしたら、指を一度離して置き直す。
+ * 置くときは画面の端から [room] だけ余分に空けて、置き直した直後にまたはみ出さないようにする。
  */
 class VirtualFingers(
     private val radius: Double = DEFAULT_RADIUS,
     private val minRadius: Double = DEFAULT_MIN_RADIUS,
     private val maxRadius: Double = DEFAULT_MAX_RADIUS,
     private val margin: Int = DEFAULT_MARGIN,
+    private val room: Double = DEFAULT_ROOM,
 ) {
     private var area: TouchArea? = null
     private var cx = 0.0
@@ -76,10 +78,13 @@ class VirtualFingers(
         cy = clampCenter(area.anchorY.toDouble(), area.top, area.bottom)
     }
 
-    /** 指が端からはみ出さないように真ん中をずらす。置き場所が狭すぎるなら置き場所の真ん中にする。 */
+    /**
+     * 指が端からはみ出さず、さらに [room] だけ動かせるように真ん中をずらす。置き場所が狭すぎるなら置き場所の真ん中にする。
+     * 端にぴったり寄せると、端へ向かう次の 1 回でまたはみ出して、置き直しが毎回続いてしまう。
+     */
     private fun clampCenter(value: Double, start: Int, end: Int): Double {
-        val low = start + margin + radius
-        val high = end - 1 - margin - radius
+        val low = start + margin + radius + room
+        val high = end - 1 - margin - radius - room
         return if (low > high) (start + end - 1) / 2.0 else value.coerceIn(low, high)
     }
 
@@ -108,5 +113,6 @@ class VirtualFingers(
         const val DEFAULT_MIN_RADIUS = 40.0
         const val DEFAULT_MAX_RADIUS = 480.0
         const val DEFAULT_MARGIN = 4
+        const val DEFAULT_ROOM = 200.0
     }
 }
