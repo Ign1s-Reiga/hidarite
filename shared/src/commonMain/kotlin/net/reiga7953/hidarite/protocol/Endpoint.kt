@@ -79,3 +79,11 @@ data class Endpoint(val host: String, val port: Int, val token: String) {
         }
     }
 }
+
+/** クリスタの「スマートフォンと接続」の QR コードの URL（`https://companion.clip-studio.com/...`）。中身は受信アプリが読む。 */
+object CompanionLink {
+    fun matches(text: String): Boolean {
+        val trimmed = text.trim()
+        return trimmed.startsWith("https://companion.clip-studio.com/", ignoreCase = true) && trimmed.none { it.isWhitespace() }
+    }
+}

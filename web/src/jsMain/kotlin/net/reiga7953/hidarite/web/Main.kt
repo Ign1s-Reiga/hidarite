@@ -43,7 +43,8 @@ fun main() {
                 if (changed) renderLayout(controller)
                 profilePicker(message)
             }
-            null -> Unit
+            // クリスタとの接続は iPad アプリで QR コードを読んで始める（Web 版はカメラで読めない）
+            is ServerMessage.CompanionStatus, null -> Unit
         }
     }
 

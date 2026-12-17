@@ -59,8 +59,8 @@ class Translator(
             is Message.Touch -> touch(message)
             Message.TouchEnd -> endTouch()
             Message.ReleaseAll -> releaseAll()
-            // プロファイルの切り替えは Server（ProfileSwitcher）で扱う
-            is Message.SelectProfile -> Unit
+            // プロファイルの切り替えとクリスタとの接続は Server で扱う
+            is Message.SelectProfile, is Message.PairCompanion -> Unit
         }
     }
 

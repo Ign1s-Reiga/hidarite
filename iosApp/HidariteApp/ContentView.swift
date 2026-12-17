@@ -17,6 +17,8 @@ struct ContentView: View {
     @State private var showScanner = false
     /// PC から届いたプロファイルの状態
     @State private var profiles: ServerMessageProfiles?
+    /// 受信アプリとクリスタ（コンパニオンモード）のつながり方
+    @State private var companionState: CompanionState?
     /// 割り当てが変わるたびに増やして、ボタンなどを作り直す
     @State private var layoutVersion = 0
     @Environment(\.scenePhase) private var scenePhase
@@ -77,7 +79,9 @@ struct ContentView: View {
                 panSpeed: $panSpeed,
                 touchGestures: $touchGestures,
                 profiles: profiles,
-                onSelectProfile: { name in controller?.selectProfile(name: name) }
+                onSelectProfile: { name in controller?.selectProfile(name: name) },
+                companionState: companionState,
+                onPairCompanion: { url in controller?.pairCompanion(url: url) ?? false }
             )
         }
         .onAppear {
@@ -86,14 +90,18 @@ struct ContentView: View {
             }
             controller.settings = currentSettings
             connection.onOpen = { controller.connected() }
-            // PC から今のプロファイルが届いたら、その割り当てで画面を作り直す
             connection.onMessage = { line in
-                guard let state = ServerMessages.shared.decode(line: line) as? ServerMessageProfiles else { return }
-                if state.current.layout != controller.layout {
-                    controller.applyLayout(next: state.current.layout)
-                    layoutVersion += 1
+                let message = ServerMessages.shared.decode(line: line)
+                if let state = message as? ServerMessageProfiles {
+                    // PC から今のプロファイルが届いたら、その割り当てで画面を作り直す
+                    if state.current.layout != controller.layout {
+                        controller.applyLayout(next: state.current.layout)
+                        layoutVersion += 1
+                    }
+                    profiles = state
+                } else if let status = message as? ServerMessageCompanionStatus {
+                    companionState = status.state
                 }
-                profiles = state
             }
             self.controller = controller
             if token.isEmpty {
@@ -359,8 +367,23 @@ private struct SettingsView: View {
     @Binding var touchGestures: Bool
     let profiles: ServerMessageProfiles?
     let onSelectProfile: (String?) -> Void
+    let companionState: CompanionState?
+    /// クリスタの QR コードの URL を受信アプリに渡す。クリスタの URL でなければ false
+    let onPairCompanion: (String) -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var showScanner = false
+    @State private var showCompanionScanner = false
+
+    private var companionLabel: String {
+        guard let companionState else { return "PC につながると分かります" }
+        switch companionState {
+        case .connected: return "接続済み"
+        case .connecting: return "接続中…"
+        case .retrying: return "つなぎ直し中"
+        case .expired: return "QR コードを読み直してください"
+        default: return "未接続"
+        }
+    }
 
     private let rotateRange = Double(ClientSettings.companion.MIN_ROTATE_STEP_DEG)...Double(ClientSettings.companion.MAX_ROTATE_STEP_DEG)
     private let panRange = Double(ClientSettings.companion.MIN_PAN_SPEED)...Double(ClientSettings.companion.MAX_PAN_SPEED)
@@ -405,6 +428,22 @@ private struct SettingsView: View {
                     }
                 } footer: {
                     Text("「自動」は前面のアプリに合わせて切り替えます。名前を選ぶと、そのプロファイルに固定します。")
+                }
+                Section {
+                    LabeledContent("状態", value: companionLabel)
+                    Button("QR コードでクリスタと接続", systemImage: "qrcode.viewfinder") { showCompanionScanner = true }
+                        .sheet(isPresented: $showCompanionScanner) {
+                            QRScannerView(
+                                title: "クリスタと接続",
+                                prompt: "クリスタに出ている QR コードを写してください",
+                                rejection: "クリスタの QR コードではありません",
+                                accept: onPairCompanion
+                            )
+                        }
+                } header: {
+                    Text("クリスタ（コンパニオンモード）")
+                } footer: {
+                    Text("クリスタのコマンドバーか「ファイル」メニューの「スマートフォンと接続」で出る QR コードを読むと、受信アプリがクリスタに直接つなぎます。一度つなげば自動でつなぎ直しますが、クリスタで「スマートフォンと接続」を開き直したときは読み直してください。")
                 }
                 Section {
                     Toggle("2 本指の操作を疑似タッチで送る", isOn: $touchGestures)

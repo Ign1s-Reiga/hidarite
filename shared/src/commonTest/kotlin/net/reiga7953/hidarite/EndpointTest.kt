@@ -1,9 +1,12 @@
 package net.reiga7953.hidarite
 
+import net.reiga7953.hidarite.protocol.CompanionLink
 import net.reiga7953.hidarite.protocol.Endpoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class EndpointTest {
     @Test
@@ -39,5 +42,13 @@ class EndpointTest {
         assertNull(Endpoint.parse("http://192.168.0.10:99999/?t=x"))
         assertNull(Endpoint.parse("http://:7953/?t=x"))
         assertNull(Endpoint.parse("http://pc:7953/?t=%zz"))
+    }
+
+    @Test
+    fun recognizesClipStudioCompanionLinks() {
+        assertTrue(CompanionLink.matches(" https://companion.clip-studio.com/rc/ja-jp?s=0a1b \n"))
+        assertFalse(CompanionLink.matches("http://companion.clip-studio.com/rc/ja-jp?s=0a1b"))
+        assertFalse(CompanionLink.matches("https://example.com/rc/ja-jp?s=0a1b"))
+        assertFalse(CompanionLink.matches("https://companion.clip-studio.com/rc ja-jp"))
     }
 }

@@ -11,6 +11,7 @@ import net.reiga7953.hidarite.layout.KnobBinding
 import net.reiga7953.hidarite.layout.Layout
 import net.reiga7953.hidarite.layout.Layouts
 import net.reiga7953.hidarite.layout.StripBinding
+import net.reiga7953.hidarite.protocol.CompanionLink
 import net.reiga7953.hidarite.protocol.KeyAction
 import net.reiga7953.hidarite.protocol.Message
 import net.reiga7953.hidarite.protocol.PROTOCOL_VERSION
@@ -90,6 +91,13 @@ class Controller(
 
     /** プロファイルを手で選ぶ。null なら前面のアプリに合わせた自動の切り替えに戻す。 */
     fun selectProfile(name: String?) = emit(Message.SelectProfile(name))
+
+    /** 読んだクリスタの QR コードの URL を PC に渡して、クリスタにつないでもらう。クリスタの URL でなければ false。 */
+    fun pairCompanion(url: String): Boolean {
+        if (!CompanionLink.matches(url)) return false
+        emit(Message.PairCompanion(url.trim()))
+        return true
+    }
 
     fun pointerDown(id: Long, x: Float, y: Float, timeMs: Long) = recognizer.down(id, x, y, timeMs)
 

@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import net.reiga7953.hidarite.protocol.Message
 import net.reiga7953.hidarite.protocol.ServerMessage
+import net.reiga7953.hidarite.receiver.csp.CspCompanion
 import net.reiga7953.hidarite.receiver.input.InputSink
 import java.net.InetAddress
 
@@ -32,10 +33,12 @@ import java.net.InetAddress
  * /qr は接続用の QR コードのページ。トークンが見えてしまうので、この PC からのアクセスにだけ答える。
  *
  * つないでいる間は前面のアプリを見張り、使うレイアウトのプロファイルが変わったら iPad に送る。
+ * クリスタ（コンパニオンモード）とのつながり方も、変わったら送る。
  *
  * @param currentProfile 今の前面のアプリに合ったジェスチャーの送り方を返す
  * @param layoutProfiles ボタンなどの割り当てをどれにするか決める
  * @param foregroundApp 前面のアプリの実行ファイル名を返す（分からなければ null）
+ * @param companion クリスタのコンパニオンモード。iPad から届いたクリスタの QR コードでつなぐ
  * @param onReady 待ち受けを始めたときに呼ばれる
  */
 fun runServer(
@@ -44,6 +47,7 @@ fun runServer(
     currentProfile: () -> Profile,
     layoutProfiles: LayoutProfileSwitcher,
     foregroundApp: () -> String?,
+    companion: CspCompanion,
     onReady: () -> Unit = {},
 ) {
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
@@ -61,12 +65,18 @@ fun runServer(
                 val wake = Channel<Unit>(Channel.CONFLATED)
                 val watcher = launch {
                     var last: ServerMessage.Profiles? = null
+                    var lastCompanion: ServerMessage.CompanionStatus? = null
                     while (isActive) {
                         val state = layoutProfiles.state(foregroundApp())
                         if (state != null && state != last) {
                             if (state.current != last?.current) log("プロファイル: ${state.current.name}${if (state.auto) "（自動）" else "（固定）"}")
                             outgoing.send(Frame.Text(state.encode()))
                             last = state
+                        }
+                        val companionStatus = ServerMessage.CompanionStatus(companion.state)
+                        if (companionStatus != lastCompanion) {
+                            outgoing.send(Frame.Text(companionStatus.encode()))
+                            lastCompanion = companionStatus
                         }
                         withTimeoutOrNull(PROFILE_WATCH_INTERVAL_MS) { wake.receive() }
                     }
@@ -83,6 +93,12 @@ fun runServer(
                         if (message is Message.SelectProfile) {
                             layoutProfiles.select(message.name)
                             wake.trySend(Unit)
+                            continue
+                        }
+                        if (message is Message.PairCompanion) {
+                            // URL にはパスワードが入っているので、ログには出さない
+                            log("iPad からクリスタの QR コードが届きました。クリスタにつなぎます")
+                            companion.pair(message.url)
                             continue
                         }
                         synchronized(sink) { translator.handle(message) }

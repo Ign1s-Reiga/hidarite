@@ -5,6 +5,7 @@ import net.reiga7953.hidarite.layout.Layout
 import net.reiga7953.hidarite.layout.Layouts
 import net.reiga7953.hidarite.profile.LayoutProfile
 import net.reiga7953.hidarite.profile.LayoutProfiles
+import net.reiga7953.hidarite.protocol.CompanionState
 import net.reiga7953.hidarite.protocol.ServerMessage
 import net.reiga7953.hidarite.protocol.ServerMessages
 import kotlin.test.Test
@@ -59,6 +60,9 @@ class LayoutProfileTest {
         val line = message.encode()
         assertEquals(true, line.startsWith("profiles {"))
         assertEquals(message, ServerMessages.decode(line))
+        val status = ServerMessage.CompanionStatus(CompanionState.CONNECTED)
+        assertEquals("csp {\"state\":\"CONNECTED\"}", status.encode())
+        assertEquals(status, ServerMessages.decode(status.encode()))
         assertNull(ServerMessages.decode("profiles {broken"))
         assertNull(ServerMessages.decode("unknown {}"))
     }

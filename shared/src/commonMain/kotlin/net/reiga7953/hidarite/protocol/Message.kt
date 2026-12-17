@@ -17,6 +17,7 @@ package net.reiga7953.hidarite.protocol
  * touch end
  * profile select クリスタ
  * profile auto
+ * csp pair https://companion.clip-studio.com/rc/ja-jp?s=...
  * release
  * ```
  *
@@ -27,8 +28,9 @@ package net.reiga7953.hidarite.protocol
  * 3: 移動を PC の画面のピクセル単位（クライアント側で速さを掛けたあと）にし、終わりを「pan end」で知らせるようにした。
  * 4: 2 本指の操作をそのまま疑似タッチとして送る「touch」を足した。
  * 5: プロファイルを足した。PC から「profiles」で今の割り当てを送り、iPad は「profile」で手動で切り替える。
+ * 6: クリスタのコンパニオンモードを足した。iPad で読んだクリスタの QR コードの URL を「csp pair」で送り、PC は「csp」でつながり方を返す。
  */
-const val PROTOCOL_VERSION: Int = 5
+const val PROTOCOL_VERSION: Int = 6
 
 enum class KeyAction(val wire: String) {
     DOWN("down"),
@@ -75,6 +77,9 @@ sealed interface Message {
     /** プロファイルを手で選ぶ。name が null なら、前面のアプリに合わせた自動の切り替えに戻す。名前には空白も入れられる。 */
     data class SelectProfile(val name: String?) : Message
 
+    /** クリスタの「スマートフォンと接続」の QR コードの URL（[CompanionLink]）。PC がこれでクリスタにつなぐ。空白は含められない。 */
+    data class PairCompanion(val url: String) : Message
+
     fun encode(): String = when (this) {
         is Hello -> "hello $version"
         is Key -> "key ${action.wire} $chord"
@@ -86,6 +91,7 @@ sealed interface Message {
         TouchEnd -> "touch end"
         ReleaseAll -> "release"
         is SelectProfile -> if (name == null) "profile auto" else "profile select $name"
+        is PairCompanion -> "csp pair $url"
     }
 
     companion object {
@@ -128,6 +134,7 @@ sealed interface Message {
                     Touch(scale, rotation, dx, dy)
                 }
                 "release" -> ReleaseAll
+                "csp" -> if (parts.size == 3 && parts[1] == "pair") PairCompanion(parts[2]) else null
                 else -> null
             }
         }

@@ -23,6 +23,7 @@ class MessageTest {
             Message.TouchEnd,
             Message.SelectProfile("クリスタ （塗り）"),
             Message.SelectProfile(null),
+            Message.PairCompanion("https://companion.clip-studio.com/rc/ja-jp?s=0a1b2c"),
             Message.ReleaseAll,
         )
         for (m in messages) {
@@ -46,5 +47,7 @@ class MessageTest {
         assertNull(Message.decode("touch end now"))
         assertNull(Message.decode("profile select "))
         assertNull(Message.decode("profile"))
+        assertNull(Message.decode("csp pair"))
+        assertNull(Message.decode("csp pair a b"))
     }
 }

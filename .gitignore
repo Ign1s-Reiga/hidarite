@@ -8,6 +8,7 @@ local.properties
 # 受信アプリの設定（接続用トークンを含む）
 hidarite.properties
 hidarite-profiles.json
+hidarite-csp.json
 
 # Xcode
 iosApp/**/xcuserdata/

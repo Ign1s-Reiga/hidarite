@@ -1,5 +1,6 @@
 package net.reiga7953.hidarite.receiver
 
+import net.reiga7953.hidarite.receiver.csp.CspCompanion
 import net.reiga7953.hidarite.receiver.input.AppFilter
 import net.reiga7953.hidarite.receiver.input.AppProbe
 import net.reiga7953.hidarite.receiver.input.InputSink
@@ -33,7 +34,9 @@ fun main(args: Array<String>) {
     val currentProfile = { config.profileFor(filter.match(probe.foregroundApp())) }
     // ボタンなどの割り当ても、前面のアプリに合わせて切り替える（iPad で固定もできる）
     val layoutProfiles = LayoutProfileSwitcher(LayoutProfileStore(config.layoutProfilesFile, ::log))
-    runServer(config, sink, currentProfile, layoutProfiles, probe::foregroundApp) {
+    // クリスタのコンパニオンモード。iPad でクリスタの QR コードを読むとつなぐ（一度つなげば、つなぎ直しは自動）
+    val companion = CspCompanion(config.companionSessionFile, ::log).also { it.start() }
+    runServer(config, sink, currentProfile, layoutProfiles, probe::foregroundApp, companion) {
         log("接続用の QR コード: $qrPage")
         if (config.openQrOnStart) openInBrowser(qrPage)
     }

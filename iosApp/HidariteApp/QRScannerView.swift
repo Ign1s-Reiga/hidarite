@@ -2,28 +2,32 @@ import SwiftUI
 import VisionKit
 import HidariteShared
 
-/// 受信アプリの QR コードを読み取る画面。hidarite の URL を読めたら onScan を 1 回だけ呼ぶ。
+/// QR コードを読み取る画面。accept が true を返したら（受け付けたら）閉じる。
 struct QRScannerView: View {
-    let onScan: (Endpoint) -> Void
+    let title: String
+    /// 読み取る前に出す案内
+    let prompt: String
+    /// 受け付けない QR コードを読んだときに出す文
+    let rejection: String
+    let accept: (String) -> Bool
     @Environment(\.dismiss) private var dismiss
-    @State private var message = "PC に出ている QR コードを写してください"
+    @State private var message: String?
 
     var body: some View {
         NavigationStack {
             Group {
                 if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
                     ScannerRepresentable { payload in
-                        if let endpoint = Endpoint.companion.parse(text: payload) {
-                            onScan(endpoint)
+                        if accept(payload) {
                             dismiss()
                             return true
                         }
-                        message = "hidarite の QR コードではありません"
+                        message = rejection
                         return false
                     }
                     .ignoresSafeArea()
                     .overlay(alignment: .bottom) {
-                        Text(message)
+                        Text(message ?? prompt)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
                             .glassEffect()
@@ -37,13 +41,24 @@ struct QRScannerView: View {
                     )
                 }
             }
-            .navigationTitle("QR コードで接続")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("閉じる") { dismiss() }
                 }
             }
+        }
+    }
+}
+
+extension QRScannerView {
+    /// 受信アプリの QR コードを読む。hidarite の URL を読めたら onScan を 1 回だけ呼ぶ。
+    init(onScan: @escaping (Endpoint) -> Void) {
+        self.init(title: "QR コードで接続", prompt: "PC に出ている QR コードを写してください", rejection: "hidarite の QR コードではありません") { payload in
+            guard let endpoint = Endpoint.companion.parse(text: payload) else { return false }
+            onScan(endpoint)
+            return true
         }
     }
 }

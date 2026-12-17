@@ -9,6 +9,7 @@ import net.reiga7953.hidarite.profile.LayoutProfile
  *
  * ```
  * profiles {"names":["クリスタ","共通"],"current":{...},"auto":true,"app":"clipstudiopaint.exe"}
+ * csp {"state":"CONNECTED"}
  * ```
  */
 sealed interface ServerMessage {
@@ -25,9 +26,32 @@ sealed interface ServerMessage {
         val app: String? = null,
     ) : ServerMessage
 
+    /** クリスタのコンパニオンモードとのつながり方。接続した直後と、変わったときに送る。 */
+    @Serializable
+    data class CompanionStatus(val state: CompanionState) : ServerMessage
+
     fun encode(): String = when (this) {
         is Profiles -> "profiles " + wireJson.encodeToString(Profiles.serializer(), this)
+        is CompanionStatus -> "csp " + wireJson.encodeToString(CompanionStatus.serializer(), this)
     }
+}
+
+/** 受信アプリとクリスタ（コンパニオンモード）のつながり方。 */
+@Serializable
+enum class CompanionState {
+    /** まだクリスタの QR コードを読んでいない。 */
+    UNPAIRED,
+
+    /** つないでいるところ。 */
+    CONNECTING,
+
+    CONNECTED,
+
+    /** 切れたので、つなぎ直しているところ。 */
+    RETRYING,
+
+    /** つなぎ直せない（クリスタで「スマートフォンと接続」を開き直したなど）。QR コードを読み直す必要がある。 */
+    EXPIRED,
 }
 
 /** Swift からは interface の companion を呼びにくいので、読み取りは object に置く。 */
@@ -38,6 +62,7 @@ object ServerMessages {
         val body = line.substringAfter(' ', "")
         return when (kind) {
             "profiles" -> runCatching { wireJson.decodeFromString(ServerMessage.Profiles.serializer(), body) }.getOrNull()
+            "csp" -> runCatching { wireJson.decodeFromString(ServerMessage.CompanionStatus.serializer(), body) }.getOrNull()
             else -> null
         }
     }
