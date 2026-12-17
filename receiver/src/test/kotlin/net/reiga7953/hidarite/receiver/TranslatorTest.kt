@@ -21,6 +21,8 @@ class TranslatorTest {
         override fun endDrag() { events += "dragEnd" }
         var area: TouchArea? = TouchArea(1000, 500, 0, 0, 1920, 1080)
         override fun touchArea(): TouchArea? { events += "touchArea"; return area }
+        var touchable = true
+        override fun canTouch(contacts: List<TouchContact>) = touchable
         override fun touch(contacts: List<TouchContact>) {
             events += "touch:" + contacts.joinToString(";") { "${it.id}${it.phase.name.lowercase()}@${it.x},${it.y}" }
         }
@@ -179,6 +181,19 @@ class TranslatorTest {
         translator.handle(Message.Touch(1.1, 0.0, 0.0, 0.0))
         translator.handle(Message.TouchEnd)
         assertEquals(listOf("touchArea"), sink.events)
+    }
+
+    @Test
+    fun touchOverAnotherWindowIsSkippedUntilTouchEnd() {
+        val sink = RecordingSink().apply { touchable = false }
+        val logs = mutableListOf<String>()
+        val translator = Translator(Profile(), sink) { logs += it }
+        translator.handle(Message.Touch(1.1, 0.0, 0.0, 0.0))
+        translator.handle(Message.Touch(1.1, 0.0, 0.0, 0.0))
+        translator.handle(Message.TouchEnd)
+        // 指は置かず、離すフレームも流さない
+        assertEquals(listOf("touchArea"), sink.events)
+        assertEquals(1, logs.size)
     }
 
     @Test

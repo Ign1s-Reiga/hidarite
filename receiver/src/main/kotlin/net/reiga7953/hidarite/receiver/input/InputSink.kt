@@ -29,6 +29,12 @@ interface InputSink {
      */
     fun touchArea(): TouchArea?
 
+    /**
+     * 疑似タッチの指をこの位置に置いてよいか。指の下が、[touchArea] を決めたときのマウスカーソルの下と
+     * 別のウィンドウ（パレットや別のアプリ）なら false。片方の指だけがキャンバスに届くと、描画ソフトには 1 本指に見える。
+     */
+    fun canTouch(contacts: List<TouchContact>): Boolean = true
+
     /** 疑似タッチの指を 1 フレーム分まとめて流す。 */
     fun touch(contacts: List<TouchContact>)
 }

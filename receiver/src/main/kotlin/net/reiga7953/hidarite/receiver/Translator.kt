@@ -4,6 +4,8 @@ import net.reiga7953.hidarite.protocol.KeyAction
 import net.reiga7953.hidarite.protocol.Message
 import net.reiga7953.hidarite.protocol.PROTOCOL_VERSION
 import net.reiga7953.hidarite.receiver.input.InputSink
+import net.reiga7953.hidarite.receiver.input.TouchContact
+import net.reiga7953.hidarite.receiver.input.TouchPhase
 import kotlin.math.abs
 import kotlin.math.ln
 
@@ -193,10 +195,22 @@ class Translator(
                 touchBlocked = true
                 return
             }
-            sink.touch(fingers.begin(area))
+            if (!put(fingers.begin(area))) return
         }
         val frame = fingers.move(message.scale, message.rotationDeg, message.dx, message.dy)
-        if (frame.isNotEmpty()) sink.touch(frame)
+        if (frame.isNotEmpty()) put(frame)
+    }
+
+    /** 指のフレームを流す。置くときに指の下が置いてはいけない場所なら、置かずに TouchEnd まで止める。 */
+    private fun put(frame: List<TouchContact>): Boolean {
+        if (frame.first().phase == TouchPhase.DOWN && !sink.canTouch(frame)) {
+            fingers.end() // まだ置いていないので、離すフレームは流さない
+            touchBlocked = true
+            log("疑似タッチの指がペンの下とは別のウィンドウ（パレットや別のアプリ）にかかるので、送りませんでした。ペンをキャンバスの内側に寄せてください")
+            return false
+        }
+        sink.touch(frame)
+        return true
     }
 
     private fun endTouch() {

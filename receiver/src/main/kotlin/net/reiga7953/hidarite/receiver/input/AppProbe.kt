@@ -61,7 +61,7 @@ class Win32AppProbe : AppProbe {
 
 /** jna-platform の User32 に入っていない API。 */
 @Suppress("FunctionName")
-private interface User32Ext : StdCallLibrary {
+internal interface User32Ext : StdCallLibrary {
     fun WindowFromPoint(point: WinDef.POINT.ByValue): WinDef.HWND?
 
     companion object {

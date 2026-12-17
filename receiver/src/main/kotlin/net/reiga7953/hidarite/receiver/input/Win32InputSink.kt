@@ -87,6 +87,9 @@ class Win32InputSink(
 
     private val touchInjector = Win32TouchInjector(log)
 
+    // touchArea() を決めたときにマウスカーソルの下にあったウィンドウ
+    private var touchWindow: WinDef.HWND? = null
+
     override fun touchArea(): TouchArea? {
         // タッチはその位置のウィンドウに届くので、カーソルの下のアプリで確かめる
         if (!allowed(probe.appUnderCursor())) return null
@@ -94,12 +97,18 @@ class Win32InputSink(
         val user32 = User32.INSTANCE
         val point = WinDef.POINT()
         if (!user32.GetCursorPos(point)) return null
+        touchWindow = User32Ext.INSTANCE.WindowFromPoint(WinDef.POINT.ByValue(point.x, point.y))
         val monitor = user32.MonitorFromPoint(WinDef.POINT.ByValue(point.x, point.y), MONITOR_DEFAULTTONEAREST)
         val info = WinUser.MONITORINFO()
         if (!user32.GetMonitorInfo(monitor, info).booleanValue()) return null
         // タスクバーには触れないよう、作業領域の中に置く
         val work = info.rcWork
         return TouchArea(point.x, point.y, work.left, work.top, work.right, work.bottom)
+    }
+
+    override fun canTouch(contacts: List<TouchContact>): Boolean {
+        val window = touchWindow ?: return false
+        return contacts.all { User32Ext.INSTANCE.WindowFromPoint(WinDef.POINT.ByValue(it.x, it.y)) == window }
     }
 
     override fun touch(contacts: List<TouchContact>) = touchInjector.inject(contacts)
