@@ -126,6 +126,31 @@ class CompanionTest {
     }
 
     @Test
+    fun quickAccessRunsItemsByTheirShownName() {
+        FakeClipStudio().use { csp ->
+            csp.reply = { packet ->
+                if (packet.command == "GetQuickAccessData") QUICK_ACCESS_DATA else null
+            }
+            val companion = paired(csp)
+            val logs = mutableListOf<String>()
+            val actions = ClipStudioActions(companion, { logs += it }) { true }
+            actions.onConnected(companion.client()!!)
+            assertTrue(logs.any { "Gペン" in it && "取り消し" in it })
+
+            assertTrue(actions.quickAccess("Gペン"))
+            assertTrue(actions.quickAccess("取り消し"))
+            assertFalse(actions.quickAccess("無い項目"))
+            assertEquals(
+                listOf(
+                    """{"ItemType":"Tool","ItemToolUuid":"uuid-g"}""",
+                    """{"ItemType":"Command","ItemCommandType":"basiccommand","ItemCommandName":"undo"}""",
+                ),
+                csp.received.filter { it.command == "DoQuickAccess" }.map { it.detail },
+            )
+        }
+    }
+
+    @Test
     fun brushSizeStepsAreProportionalAndFine() {
         assertEquals(192.0, BrushSizeSteps.step(200.0, -1, "px"))
         // 小さいサイズでも 0.1 ずつは変わる
@@ -133,6 +158,15 @@ class CompanionTest {
         assertEquals(0.1, BrushSizeSteps.step(0.1, -1, "px"))
         // ミリなどは 0.01 の細かさ
         assertEquals(0.52, BrushSizeSteps.step(0.5, 1, "mm"))
+    }
+
+    private companion object {
+        val QUICK_ACCESS_DATA = """
+            {"ToolBarData":[{"ItemSetName":"セット 1","ItemSetUuid":"s1","ItemSet":[[[
+              {"ItemIDType":"Tool","ItemIDCommandType":"","ItemIDCommandName":"","ItemIDToolUuid":"uuid-g","ItemShowName":"Gペン","ItemIsEnabled":true},
+              {"ItemIDType":"Command","ItemIDCommandType":"basiccommand","ItemIDCommandName":"undo","ItemIDToolUuid":"","ItemShowName":"取り消し","ItemIsEnabled":true}
+            ]]]}],"ToolBarViewInfo":{"ViewInfoCurrentSetIndex":0,"ViewInfoRemoteControllerSetIndex":0}}
+        """.trimIndent().replace("\n", "")
     }
 
     /** 偽のクリスタにつないだ [CspCompanion]。 */

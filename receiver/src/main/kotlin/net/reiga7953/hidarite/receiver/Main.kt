@@ -36,9 +36,11 @@ fun main(args: Array<String>) {
     // ボタンなどの割り当ても、前面のアプリに合わせて切り替える（iPad で固定もできる）
     val layoutProfiles = LayoutProfileSwitcher(LayoutProfileStore(config.layoutProfilesFile, ::log))
     // クリスタのコンパニオンモード。iPad でクリスタの QR コードを読むとつなぐ（一度つなげば、つなぎ直しは自動）
-    val companion = CspCompanion(config.companionSessionFile, ::log).also { it.start() }
-    // つないでいて前面がクリスタなら、つまみの値などをクリスタに直接頼む
-    val remote = ClipStudioActions(companion) { probe.foregroundApp()?.contains(CLIP_STUDIO_PAINT, ignoreCase = true) == true }
+    val companion = CspCompanion(config.companionSessionFile, ::log)
+    // つないでいて前面がクリスタなら、つまみの値やクイックアクセスの項目をクリスタに直接頼む
+    val remote = ClipStudioActions(companion, ::log) { probe.foregroundApp()?.contains(CLIP_STUDIO_PAINT, ignoreCase = true) == true }
+    companion.onConnected = remote::onConnected
+    companion.start()
     runServer(config, sink, currentProfile, layoutProfiles, probe::foregroundApp, companion, remote) {
         log("接続用の QR コード: $qrPage")
         if (config.openQrOnStart) openInBrowser(qrPage)

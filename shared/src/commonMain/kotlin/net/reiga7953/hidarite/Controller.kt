@@ -109,7 +109,7 @@ class Controller(
     fun buttonDown(index: Int) {
         val button = layout.buttons.getOrNull(index) ?: return
         when (button.mode) {
-            ButtonMode.TAP -> emit(Message.Key(button.chord, KeyAction.TAP))
+            ButtonMode.TAP -> emit(button.quickAccess?.let { Message.QuickAccess(it, button.chord) } ?: Message.Key(button.chord, KeyAction.TAP))
             ButtonMode.HOLD -> if (heldButtons.add(index)) emit(Message.Key(button.chord, KeyAction.DOWN))
         }
     }

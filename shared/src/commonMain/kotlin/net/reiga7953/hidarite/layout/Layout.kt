@@ -16,6 +16,11 @@ data class ButtonSpec(
     val label: String,
     val chord: String,
     val mode: ButtonMode = ButtonMode.TAP,
+    /**
+     * クリスタのクイックアクセスの項目の名前（クリスタに表示されている名前）。
+     * クリスタにコンパニオンモードでつないでいて前面がクリスタなら、chord の代わりにこの項目を実行する（TAP のときだけ）。
+     */
+    val quickAccess: String? = null,
 )
 
 @Serializable

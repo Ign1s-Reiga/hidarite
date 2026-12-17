@@ -24,6 +24,8 @@ class MessageTest {
             Message.TouchEnd,
             Message.Adjust(AdjustTarget.BRUSH_SIZE, 2, "]"),
             Message.Adjust(AdjustTarget.OPACITY, -1),
+            Message.QuickAccess("選択を解除", "ctrl+d"),
+            Message.QuickAccess("ペン 2"),
             Message.SelectProfile("クリスタ （塗り）"),
             Message.SelectProfile(null),
             Message.PairCompanion("https://companion.clip-studio.com/rc/ja-jp?s=0a1b2c"),
@@ -54,6 +56,8 @@ class MessageTest {
         assertNull(Message.decode("adjust size 0"))
         assertNull(Message.decode("adjust color 1"))
         assertNull(Message.decode("adjust size 1 ] extra"))
+        assertNull(Message.decode("quick ctrl+d"))
+        assertNull(Message.decode("quick "))
         assertNull(Message.decode("csp pair a b"))
     }
 }

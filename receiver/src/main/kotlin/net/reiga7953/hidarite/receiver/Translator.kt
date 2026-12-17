@@ -63,6 +63,7 @@ class Translator(
             is Message.Touch -> touch(message)
             Message.TouchEnd -> endTouch()
             is Message.Adjust -> adjust(message)
+            is Message.QuickAccess -> quickAccess(message)
             Message.ReleaseAll -> releaseAll()
             // プロファイルの切り替えとクリスタとの接続は Server で扱う
             is Message.SelectProfile, is Message.PairCompanion -> Unit
@@ -107,6 +108,13 @@ class Translator(
         if (message.fallback.isEmpty()) return
         val chord = chord(message.fallback) ?: return
         repeat(abs(message.steps)) { tap(chord) }
+    }
+
+    /** クイックアクセスの項目を実行する。クリスタに頼めなければ代わりのキーを送る。 */
+    private fun quickAccess(message: Message.QuickAccess) {
+        if (remote.quickAccess(message.name)) return
+        if (message.fallback.isEmpty()) return
+        chord(message.fallback)?.let(::tap)
     }
 
     private fun zoom(factor: Double) {

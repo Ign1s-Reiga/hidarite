@@ -213,11 +213,24 @@ class TranslatorTest {
                 asked += "${target.wire} $steps"
                 return true
             }
+
+            override fun quickAccess(name: String): Boolean {
+                asked += "quick $name"
+                return true
+            }
         }
         val sink = RecordingSink()
-        Translator({ Profile() }, sink, remote = remote).handle(Message.Adjust(AdjustTarget.BRUSH_SIZE, 1, "]"))
-        assertEquals(listOf("size 1"), asked)
+        val translator = Translator({ Profile() }, sink, remote = remote)
+        translator.handle(Message.Adjust(AdjustTarget.BRUSH_SIZE, 1, "]"))
+        translator.handle(Message.QuickAccess("Gペン", "p"))
+        assertEquals(listOf("size 1", "quick Gペン"), asked)
         assertEquals(emptyList(), sink.events)
+    }
+
+    @Test
+    fun quickAccessFallsBackToKeyWhenClipStudioIsNotReachable() {
+        val events = run(Profile(), Message.QuickAccess("Gペン", "p"), Message.QuickAccess("色"))
+        assertEquals(listOf("down:50", "up:50"), events)
     }
 
     @Test

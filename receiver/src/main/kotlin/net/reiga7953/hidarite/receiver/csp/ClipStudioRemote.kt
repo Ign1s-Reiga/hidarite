@@ -1,5 +1,7 @@
 package net.reiga7953.hidarite.receiver.csp
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -19,11 +21,16 @@ import kotlin.math.max
 interface ClipStudioRemote {
     /** つまみ steps 回分（時計回りが正）だけ値を変える。 */
     fun adjust(target: AdjustTarget, steps: Int): Boolean
+
+    /** クイックアクセスの項目を、クリスタに表示されている名前で指して実行する。 */
+    fun quickAccess(name: String): Boolean
 }
 
 /** クリスタにつながないとき（テストや Windows 以外）。 */
 object NoClipStudioRemote : ClipStudioRemote {
     override fun adjust(target: AdjustTarget, steps: Int) = false
+
+    override fun quickAccess(name: String) = false
 }
 
 /**
@@ -32,8 +39,13 @@ object NoClipStudioRemote : ClipStudioRemote {
  */
 class ClipStudioActions(
     private val companion: CspCompanion,
+    private val log: (String) -> Unit = {},
     private val isClipStudioInFront: () -> Boolean,
 ) : ClipStudioRemote {
+    // クイックアクセスの項目。つないだときに読み、名前が見つからなければ読み直す
+    private var quickAccessFor: CompanionClient? = null
+    private var quickAccessItems: List<JsonObject> = emptyList()
+
     // 今のツールの値。つまみを回し続けている間は、毎回クリスタに聞かずにこれを使う
     private var toolFor: CompanionClient? = null
     private var toolSyncedAt = 0L
@@ -65,6 +77,40 @@ class ClipStudioActions(
         return true
     }
 
+    @Synchronized
+    override fun quickAccess(name: String): Boolean {
+        if (!isClipStudioInFront()) return false
+        val client = companion.client() ?: return false
+        val item = findQuickAccessItem(client, name) ?: run {
+            log("クリスタのクイックアクセスに「$name」が見つからないので、代わりのキーを送ります")
+            return false
+        }
+        val detail = QuickAccessItems.commandFor(item) ?: return false
+        return client.request("DoQuickAccess", detail, QUICK_ACCESS_TIMEOUT_MS) != null
+    }
+
+    /** つないだとき（つなぎ直したときも）に呼ぶ。クイックアクセスの項目を読んで、名前をログに出す（プロファイルに書くときの参考に）。 */
+    @Synchronized
+    fun onConnected(client: CompanionClient) {
+        loadQuickAccess(client)
+        val names = quickAccessItems.mapNotNull(QuickAccessItems::nameOf).distinct()
+        if (names.isNotEmpty()) log("クリスタのクイックアクセスの項目: ${names.joinToString("、")}")
+    }
+
+    private fun findQuickAccessItem(client: CompanionClient, name: String): JsonObject? {
+        fun find() = quickAccessItems.firstOrNull { QuickAccessItems.nameOf(it) == name.trim() }
+        if (client === quickAccessFor) find()?.let { return it }
+        // クリスタ側でクイックアクセスを並べ替えたかもしれないので、読み直して探す
+        loadQuickAccess(client)
+        return find()
+    }
+
+    private fun loadQuickAccess(client: CompanionClient) {
+        val reply = client.request("GetQuickAccessData", null, QUICK_ACCESS_TIMEOUT_MS) ?: return
+        quickAccessItems = QuickAccessItems.flatten(parseJson(reply.detail))
+        quickAccessFor = client
+    }
+
     /** 今のツールのブラシサイズと不透明度をクリスタに聞く。聞けなければ前の値のまま。 */
     private fun syncTool(client: CompanionClient, now: Long) {
         if (client !== toolFor) {
@@ -91,6 +137,7 @@ class ClipStudioActions(
         /** これより前に聞いた値は、ペンやキーで変えられているかもしれないので聞き直す。 */
         const val TOOL_STATE_MAX_AGE_MS = 500L
         const val SET_TIMEOUT_MS = 500L
+        const val QUICK_ACCESS_TIMEOUT_MS = 2000L
 
         /** 不透明度は 1 回分でこれだけ変える（%）。 */
         const val OPACITY_STEP_PERCENT = 2
@@ -104,6 +151,40 @@ class ClipStudioActions(
                 "CurrentToolAlphaPercent" to JsonPrimitive(-1),
             ),
         )
+    }
+}
+
+/** クイックアクセスの項目（GetQuickAccessData の ToolBarData の中の、ItemShowName を持つもの）の扱い。 */
+object QuickAccessItems {
+    /** 入れ子になった項目の並びを平らにする。 */
+    fun flatten(element: JsonElement?): List<JsonObject> = when (element) {
+        is JsonObject -> if ("ItemShowName" in element) listOf(element) else element.values.flatMap(::flatten)
+        is JsonArray -> element.flatMap(::flatten)
+        else -> emptyList()
+    }
+
+    fun nameOf(item: JsonObject): String? = (item["ItemShowName"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** 項目を実行する DoQuickAccess の中身。種類が分からなければ null。 */
+    fun commandFor(item: JsonObject): JsonObject? {
+        fun field(name: String) = item[name] ?: JsonPrimitive("")
+        val fields = when ((item["ItemIDType"] as? JsonPrimitive)?.contentOrNull) {
+            "Tool" -> mapOf("ItemType" to JsonPrimitive("Tool"), "ItemToolUuid" to field("ItemIDToolUuid"))
+            "Command" -> mapOf(
+                "ItemType" to JsonPrimitive("Command"),
+                "ItemCommandType" to field("ItemIDCommandType"),
+                "ItemCommandName" to field("ItemIDCommandName"),
+            )
+            "DrawColor" -> mapOf(
+                "ItemType" to JsonPrimitive("DrawColor"),
+                "ItemDrawColorR" to field("ItemDrawColorR"),
+                "ItemDrawColorG" to field("ItemDrawColorG"),
+                "ItemDrawColorB" to field("ItemDrawColorB"),
+                "ItemDrawColorIsTransparent" to (item["ItemIsDrawColorTransparent"] ?: JsonPrimitive(false)),
+            )
+            else -> return null
+        }
+        return JsonObject(fields)
     }
 }
 

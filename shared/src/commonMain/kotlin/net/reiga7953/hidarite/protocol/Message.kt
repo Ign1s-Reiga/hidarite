@@ -19,6 +19,8 @@ import net.reiga7953.hidarite.layout.AdjustTarget
  * touch end
  * adjust size 1 ]
  * adjust opacity -1
+ * quick ctrl+d 選択を解除
+ * quick none ペン
  * profile select クリスタ
  * profile auto
  * csp pair https://companion.clip-studio.com/rc/ja-jp?s=...
@@ -33,7 +35,7 @@ import net.reiga7953.hidarite.layout.AdjustTarget
  * 4: 2 本指の操作をそのまま疑似タッチとして送る「touch」を足した。
  * 5: プロファイルを足した。PC から「profiles」で今の割り当てを送り、iPad は「profile」で手動で切り替える。
  * 6: クリスタのコンパニオンモードを足した。iPad で読んだクリスタの QR コードの URL を「csp pair」で送り、PC は「csp」でつながり方を返す。
- *    つまみで値を直接変える「adjust」を足した。
+ *    つまみで値を直接変える「adjust」と、クイックアクセスの項目を実行する「quick」を足した。
  */
 const val PROTOCOL_VERSION: Int = 6
 
@@ -82,6 +84,11 @@ sealed interface Message {
      */
     data class Adjust(val target: AdjustTarget, val steps: Int, val fallback: String = "") : Message
 
+    /**
+     * クリスタのクイックアクセスの項目（名前で指す。空白も入れられる）を実行する。クリスタに頼めなければ fallback のキーを送る（空なら何もしない）。
+     */
+    data class QuickAccess(val name: String, val fallback: String = "") : Message
+
     /** 押しっぱなしのキーを全部離す。切断時や画面を離れたときに送る。 */
     data object ReleaseAll : Message
 
@@ -101,12 +108,16 @@ sealed interface Message {
         is Touch -> "touch $scale $rotationDeg $dx $dy"
         TouchEnd -> "touch end"
         is Adjust -> "adjust ${target.wire} $steps" + if (fallback.isEmpty()) "" else " $fallback"
+        is QuickAccess -> "quick ${fallback.ifEmpty { NO_KEY }} $name"
         ReleaseAll -> "release"
         is SelectProfile -> if (name == null) "profile auto" else "profile select $name"
         is PairCompanion -> "csp pair $url"
     }
 
     companion object {
+        /** 代わりのキーが無いことを表す語（キーの名前としては読めないもの）。 */
+        private const val NO_KEY = "none"
+
         /** 解釈できない行は null を返す。 */
         fun decode(line: String): Message? {
             // プロファイルの名前は空白を含められるので、空白で分ける前に読む
@@ -114,6 +125,13 @@ sealed interface Message {
             if (trimmed == "profile auto") return SelectProfile(null)
             if (trimmed.startsWith("profile select ")) {
                 return trimmed.removePrefix("profile select ").trim().takeIf { it.isNotEmpty() }?.let { SelectProfile(it) }
+            }
+            if (trimmed.startsWith("quick ")) {
+                val rest = trimmed.removePrefix("quick ")
+                val key = rest.substringBefore(' ')
+                val name = rest.substringAfter(' ', "").trim()
+                if (key.isEmpty() || name.isEmpty()) return null
+                return QuickAccess(name, if (key == NO_KEY) "" else key)
             }
             val parts = trimmed.split(' ').filter { it.isNotEmpty() }
             if (parts.isEmpty()) return null

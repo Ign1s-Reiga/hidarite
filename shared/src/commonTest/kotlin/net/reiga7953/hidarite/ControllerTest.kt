@@ -47,6 +47,17 @@ class ControllerTest {
     }
 
     @Test
+    fun quickAccessButtonSendsItemNameWithFallbackKey() {
+        val out = mutableListOf<String>()
+        val quickLayout = layout.copy(buttons = listOf(ButtonSpec("ペン", "p", quickAccess = "Gペン")))
+        Controller(quickLayout, GestureConfig()) { out += it }.apply {
+            buttonDown(0)
+            buttonUp(0)
+        }
+        assertEquals(listOf("quick p Gペン"), out)
+    }
+
+    @Test
     fun twoFingerTapSendsBoundChord() {
         val lines = run {
             pointerDown(1, 0f, 0f, 0)
