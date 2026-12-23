@@ -29,34 +29,31 @@ struct ContentView: View {
                 .ignoresSafeArea()
 
             if let controller {
-                HStack(spacing: 16) {
-                    VStack(spacing: 16) {
-                        ButtonPanel(controller: controller)
-                        HStack(alignment: .bottom, spacing: 16) {
-                            let knobs = controller.knobs
-                            ForEach(Array(knobs.enumerated()), id: \.offset) { index, knob in
-                                // つまみが 2 つなら小さくして横に並べる
-                                KnobView(controller: controller, index: Int32(index), label: knob.label, size: knobs.count > 1 ? 128 : 180)
+                GeometryReader { geometry in
+                    // 縦向きなら操作部を上、タッチパッドを下に置く。横向きなら操作部を左に置く
+                    if geometry.size.height > geometry.size.width {
+                        VStack(spacing: 16) {
+                            HStack(alignment: .top, spacing: 16) {
+                                ButtonPanel(controller: controller, columns: 3)
+                                DialRow(controller: controller)
                             }
-                            if let strip = controller.strip {
-                                StripView(controller: controller, label: strip.label)
-                            }
+                            .id(layoutVersion)
+                            TouchPad(controller: controller)
                         }
+                        .padding()
+                    } else {
+                        HStack(spacing: 16) {
+                            VStack(spacing: 16) {
+                                ButtonPanel(controller: controller, columns: 2)
+                                DialRow(controller: controller)
+                            }
+                            .id(layoutVersion)
+                            .frame(maxWidth: 360)
+                            TouchPad(controller: controller)
+                        }
+                        .padding()
                     }
-                    .id(layoutVersion)
-                    .frame(maxWidth: 360)
-                    TouchSurface(controller: controller)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
-                        // Web 版と同じ操作の案内
-                        .overlay(alignment: .bottom) {
-                            Text("2本指: 拡大縮小・回転・移動 ／ 2本指タップ: 取り消し ／ 3本指タップ: やり直し")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .padding(.bottom, 16)
-                                .allowsHitTesting(false)
-                        }
                 }
-                .padding()
             }
         }
         .safeAreaInset(edge: .top) {
@@ -140,13 +137,51 @@ extension ContentView {
     }
 }
 
+/// 2 本指の操作を受けるタッチパッド。
+private struct TouchPad: View {
+    let controller: Controller
+
+    var body: some View {
+        TouchSurface(controller: controller)
+            .glassEffect(.regular, in: .rect(cornerRadius: 28))
+            // Web 版と同じ操作の案内
+            .overlay(alignment: .bottom) {
+                Text("2本指: 拡大縮小・回転・移動 ／ 2本指タップ: 取り消し ／ 3本指タップ: やり直し")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 16)
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+/// つまみとなぞる帯を横に並べる。
+private struct DialRow: View {
+    let controller: Controller
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 16) {
+            let knobs = controller.knobs
+            ForEach(Array(knobs.enumerated()), id: \.offset) { index, knob in
+                // つまみが 2 つなら小さくして横に並べる
+                KnobView(controller: controller, index: Int32(index), label: knob.label, size: knobs.count > 1 ? 128 : 180)
+            }
+            if let strip = controller.strip {
+                StripView(controller: controller, label: strip.label)
+            }
+        }
+    }
+}
+
 private struct ButtonPanel: View {
     let controller: Controller
+    /// 横に並べる数。縦向きの画面では横に広いので増やす
+    let columns: Int
 
     var body: some View {
         let buttons = controller.buttons
         GlassEffectContainer(spacing: 10) {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: columns), spacing: 10) {
                 ForEach(Array(buttons.enumerated()), id: \.offset) { index, spec in
                     KeyButton(label: spec.label, isHold: spec.mode == .hold) { pressed in
                         if pressed {

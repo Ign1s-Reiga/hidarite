@@ -248,6 +248,35 @@ main {
   justify-content: center;
 }
 
+/* 縦向きでは、操作部を上に、タッチパッドを下に置く */
+@media (orientation: portrait) {
+  main {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  #controls {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  /* 横に広いので 3 つずつ並べ、高さは行ごとに決める */
+  #buttons {
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: 64px;
+  }
+
+  #dials {
+    flex: none;
+  }
+
+  /* 横に余裕が無いので、つまみは少し小さい大きさに決める */
+  .knob-area {
+    flex: none;
+    width: 140px;
+  }
+}
+
 #surface .hint {
   margin: 16px;
   font-size: 12px;
